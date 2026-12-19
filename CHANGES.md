@@ -1,3 +1,7 @@
+# Changes (v0.26)
+- Builds and releases now run on GitHub Actions: "Build Filezy CI" (compile check), "Build Filezy" (APK as a download) and
+  "Make Release" (publishes the latest version from this file as a GitHub Release with a signed APK).
+
 # Fix (v0.25)
 - GitHub push: every file is now uploaded as a blob (exact bytes) instead of inline text, because GitHub stored every
   inline file differently and the push had to re-upload all of them. The re-upload step now shows a file counter.

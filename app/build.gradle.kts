@@ -15,7 +15,7 @@ android {
         // CI, Build Filezy and Make Release, so any newer build installs over an older one. Fallbacks are for local builds.
         versionCode = System.getenv("FILEZY_VERSION_CODE")?.toIntOrNull()
             ?: (10 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0))
-        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "0.25"
+        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "0.26"
     }
 
     // Fixed signing key (committed on purpose): every build is signed with the SAME key,
