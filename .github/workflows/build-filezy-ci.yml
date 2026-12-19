@@ -28,6 +28,8 @@ jobs:
       contents: write   # needed to update the ci-latest pre-release (ignored for pull requests from forks)
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 10   # so the notes can list the last commits
 
       - uses: ./.github/actions/setup-filezy
 
@@ -52,11 +54,16 @@ jobs:
         run: |
           set -eu
           tag=ci-latest
+          # notes.md is shown inside the Filezy app ("What's new") and on the release page
           {
-            echo "Newest build from the main branch (version ${FILEZY_VERSION_NAME}, build ${FILEZY_VERSION_CODE})."
+            echo "Newest build from the main branch: version ${FILEZY_VERSION_NAME}, build ${FILEZY_VERSION_CODE}."
+            echo "Built $(date -u '+%Y-%m-%d %H:%M') UTC, commit ${GITHUB_SHA:0:7}."
             echo
-            echo "Commit: ${GITHUB_SHA}"
-            echo "Built: $(date -u '+%Y-%m-%d %H:%M') UTC"
+            echo "## Recent changes"
+            git log -10 --format='- %s (%h)'
+            echo
+            # the top section of CHANGES.md (the newest version's notes)
+            awk '/^# / { if (n) exit; n = 1; sub(/^# /, ""); print "## " $0; next } n { print }' CHANGES.md
             echo
             echo "A test build. For stable versions use the Releases page."
           } > notes.md
@@ -66,9 +73,11 @@ jobs:
               --title "Filezy CI build" --notes-file notes.md
           fi
           # put the new APK first, then remove the old one(s): there is always a file to download
-          gh release upload "$tag" "$APK" --clobber
+          gh release upload "$tag" "$APK" notes.md --clobber
           new="$(basename "$APK")"
           gh release view "$tag" --json assets --jq '.assets[].name' | while read -r name; do
-            [ "$name" = "$new" ] || gh release delete-asset "$tag" "$name" --yes
+            if [ "$name" != "$new" ] && [ "$name" != "notes.md" ]; then
+              gh release delete-asset "$tag" "$name" --yes
+            fi
           done
           gh release edit "$tag" --notes-file notes.md --prerelease

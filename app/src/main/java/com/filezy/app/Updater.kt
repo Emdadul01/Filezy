@@ -12,7 +12,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import com.filezy.app.github.MiniJson
-import com.filezy.app.github.jBool
+import com.filezy.app.github.TokenStore
 import com.filezy.app.github.jList
 import com.filezy.app.github.jLong
 import com.filezy.app.github.jMap
@@ -85,7 +85,9 @@ object Updater {
 
     // ---------------------------------------------------------------- GitHub requests
 
-    private fun connect(url: String, accept: String): HttpURLConnection {
+    private const val API_HOST = "api.github.com"
+
+    private fun connect(url: String, accept: String, token: String? = null): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 30000
@@ -93,14 +95,15 @@ object Updater {
         c.setRequestProperty("User-Agent", "Filezy-Updater")
         c.setRequestProperty("Accept", accept)
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+        if (!token.isNullOrEmpty()) c.setRequestProperty("Authorization", "Bearer $token")
         return c
     }
 
-    /** GET [url] and follow redirects (GitHub sends file downloads to another host). */
-    private fun get(url: String, accept: String): HttpURLConnection {
+    /** GET [url] and follow redirects (GitHub sends file downloads to another host). The token only goes to the API host. */
+    private fun get(url: String, accept: String, token: String? = null): HttpURLConnection {
         var u = url
         for (hop in 0 until 6) {
-            val c = connect(u, accept)
+            val c = connect(u, accept, if (URL(u).host == API_HOST) token else null)
             val code = c.responseCode
             if (code in 300..399) {
                 val loc = c.getHeaderField("Location") ?: throw RuntimeException("Redirect without a location")
@@ -113,23 +116,67 @@ object Updater {
         throw RuntimeException("Too many redirects")
     }
 
-    private fun getJson(url: String): Any? {
-        val c = get(url, "application/vnd.github+json")
+    /** Where [url] redirects to (null when it does not redirect). Throws nothing for 404, returns null. */
+    private fun redirectOf(url: String): String? {
+        val c = connect(url, "text/html")
         try {
             val code = c.responseCode
-            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code !in 200..299) {
-                val msg = try {
-                    MiniJson.parse(text).jMap().jStr("message")
-                } catch (e: Exception) {
-                    ""
-                }
-                throw RuntimeException("GitHub said $code" + (if (msg.isNotEmpty()) ": $msg" else ""))
-            }
-            return MiniJson.parse(text)
+            if (code !in 300..399) return null
+            val loc = c.getHeaderField("Location") ?: return null
+            return URL(URL(url), loc).toString()
         } finally {
             c.disconnect()
         }
+    }
+
+    /** Page text of a normal github.com web page, or null when it does not exist (404). */
+    private fun pageText(url: String): String? {
+        val c = get(url, "text/html")
+        try {
+            val code = c.responseCode
+            if (code == 404) return null
+            if (code !in 200..299) throw RuntimeException("GitHub said $code")
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** The GitHub API. Uses the saved GitHub login when there is one (a much higher limit), and retries without it if GitHub refuses it. */
+    private fun getJson(ctx: Context, url: String): Any? {
+        val token = TokenStore.token(ctx)
+        val first = apiOnce(url, token)
+        if (first.first == 401 && !token.isNullOrEmpty()) {
+            val second = apiOnce(url, null)
+            return parseApi(second.first, second.second)
+        }
+        return parseApi(first.first, first.second)
+    }
+
+    private fun apiOnce(url: String, token: String?): Pair<Int, String> {
+        val c = get(url, "application/vnd.github+json", token)
+        try {
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            return Pair(code, text)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun parseApi(code: Int, text: String): Any? {
+        if (code in 200..299) return MiniJson.parse(text)
+        val msg = try {
+            MiniJson.parse(text).jMap().jStr("message")
+        } catch (e: Exception) {
+            ""
+        }
+        val tip = if (msg.contains("rate limit", ignoreCase = true)) {
+            "\n\nGitHub allows only a few checks per hour from one network. Try again later, or sign in to GitHub (menu > Push folder to GitHub) for a higher limit."
+        } else {
+            ""
+        }
+        throw RuntimeException("GitHub said $code" + (if (msg.isNotEmpty()) ": $msg" else "") + tip)
     }
 
     // ---------------------------------------------------------------- check
@@ -143,8 +190,53 @@ object Updater {
         }
     }
 
+    /**
+     * "What's new" for a release (best effort, only shown in the "Update available" box). The release carries a small
+     * notes.md file (a normal download, no API limit); the API text is the second choice.
+     */
+    private fun notesFor(ctx: Context, tag: String): String {
+        try {
+            val c = get("https://github.com/$REPO/releases/download/$tag/notes.md", "text/plain")
+            try {
+                if (c.responseCode in 200..299) {
+                    val t = c.inputStream.bufferedReader().use { it.readText() }.take(20000)
+                    if (t.isNotBlank()) return t.trim()
+                }
+            } finally {
+                c.disconnect()
+            }
+        } catch (e: Exception) {
+            // fall through to the API
+        }
+        return try {
+            getJson(ctx, "https://api.github.com/repos/$REPO/releases/tags/$tag").jMap().jStr("body").trim()
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    /** Release text is Markdown; make it easy to read in a plain dialog. */
+    private fun plainNotes(t: String): String =
+        t.lines()
+            .filter { it.trim() != "---" }
+            .joinToString("\n") { line ->
+                var x = line.trimEnd().replace(Regex("^#{1,6}\\s*"), "").replace("**", "").replace("`", "")
+                if (x.startsWith("- ")) x = "\u2022 " + x.substring(2)
+                x
+            }
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+
     private fun checkRelease(ctx: Context): Result {
-        val j = getJson("https://api.github.com/repos/$REPO/releases/latest").jMap()
+        // 1) the normal web pages: GitHub does not count them against the small API limit
+        val web = try {
+            webRelease(ctx)
+        } catch (e: Exception) {
+            null
+        }
+        if (web != null) return web
+        // 2) the API
+        val j = getJson(ctx, "https://api.github.com/repos/$REPO/releases/latest").jMap()
         val tag = j.jStr("tag_name")
         if (tag.isEmpty()) return Result(null, "No release has been published yet", "")
         val asset = j["assets"].jList().map { it.jMap() }.firstOrNull { it.jStr("name").lowercase().endsWith(".apk") }
@@ -157,20 +249,65 @@ object Updater {
         )
     }
 
+    /** Null = the web pages did not give a clear answer (use the API instead). */
+    private fun webRelease(ctx: Context): Result? {
+        val loc = redirectOf("https://github.com/$REPO/releases/latest") ?: return null
+        val raw = loc.substringAfter("/releases/tag/", "").substringBefore('?').trim('/')
+        if (raw.isEmpty()) return Result(null, "No release has been published yet", "")
+        val tag = java.net.URLDecoder.decode(raw, "UTF-8")
+        if (compareVersions(tag, installedName(ctx)) <= 0) return Result(null, null, tag)
+        val html = pageText("https://github.com/$REPO/releases/expanded_assets/$raw") ?: return null
+        val file = Regex("/releases/download/" + Regex.escape(raw) + "/([^\"?#<>\\s]+?\\.apk)").find(html)?.groupValues?.get(1)
+            ?: return null
+        return Result(
+            Update(CHANNEL_RELEASE, "Filezy $tag", notesFor(ctx, raw), "https://github.com/$REPO/releases/download/$raw/$file", 0L),
+            null, tag
+        )
+    }
+
     private fun checkCi(ctx: Context): Result {
+        val web = try {
+            webCi(ctx)
+        } catch (e: Exception) {
+            null
+        }
+        if (web != null) return web
         val j = try {
-            getJson("https://api.github.com/repos/$REPO/releases/tags/ci-latest").jMap()
+            getJson(ctx, "https://api.github.com/repos/$REPO/releases/tags/ci-latest").jMap()
         } catch (e: RuntimeException) {
-            if (e.message?.contains("404") == true) {
-                return Result(null, "No CI build has been published yet. Push a commit to the main branch and wait for \"Build Filezy CI\" to finish.", "")
-            }
+            if (e.message?.contains("404") == true) return noCiYet()
             throw e
         }
+        val names = j["assets"].jList().map { it.jMap() }
+        return pickCi(ctx, names.map { Triple(it.jStr("name"), it.jStr("browser_download_url"), it.jLong("size")) }, j.jStr("body").trim())
+    }
+
+    private fun noCiYet() = Result(
+        null,
+        "No CI build has been published yet. Push a commit to the main branch and wait for \"Build Filezy CI\" to finish.",
+        ""
+    )
+
+    private fun webCi(ctx: Context): Result? {
+        val html = pageText("https://github.com/$REPO/releases/expanded_assets/ci-latest") ?: return noCiYet()
+        val files = Regex("/releases/download/ci-latest/([^\"?#<>\\s]+?\\.apk)").findAll(html).map { it.groupValues[1] }.distinct().toList()
+        if (files.isEmpty()) return null
+        val assets = files.map { Triple(it, "https://github.com/$REPO/releases/download/ci-latest/$it", 0L) }
+        val r = pickCi(ctx, assets, "")
+        if (r.update == null) return r
+        return Result(
+            Update(r.update.channel, r.update.label, notesFor(ctx, "ci-latest"), r.update.url, r.update.size),
+            null, r.latest
+        )
+    }
+
+    /** From (file name, url, size) take the CI build with the highest build number. */
+    private fun pickCi(ctx: Context, assets: List<Triple<String, String, Long>>, notes: String): Result {
         var bestCode = -1L
-        var best: Map<String, Any?>? = null
+        var best: Triple<String, String, Long>? = null
         var bestVer = ""
-        for (a in j["assets"].jList().map { it.jMap() }) {
-            val m = CI_NAME.matchEntire(a.jStr("name")) ?: continue
+        for (a in assets) {
+            val m = CI_NAME.matchEntire(a.first) ?: continue
             val code = m.groupValues[2].toLongOrNull() ?: continue
             if (code > bestCode) {
                 bestCode = code
@@ -181,10 +318,7 @@ object Updater {
         val asset = best ?: return Result(null, "The CI release has no APK yet (a build may be running). Try again in a few minutes.", "")
         val label = "$bestVer (CI build $bestCode)"
         if (bestCode <= installedCode(ctx)) return Result(null, null, label)
-        return Result(
-            Update(CHANNEL_CI, "Filezy $bestVer (CI build)", j.jStr("body").trim(), asset.jStr("browser_download_url"), asset.jLong("size")),
-            null, label
-        )
+        return Result(Update(CHANNEL_CI, "Filezy $bestVer (CI build $bestCode)", notes, asset.second, asset.third), null, label)
     }
 
     // ---------------------------------------------------------------- download
@@ -304,11 +438,17 @@ object Updater {
     }
 
     private fun showUpdate(a: Activity, u: Update) {
-        val notes = if (u.notes.length > 1500) u.notes.take(1500) + "..." else u.notes
+        val plain = plainNotes(u.notes)
+        val notes = if (plain.length > 3000) plain.take(3000) + "..." else plain
         val sizeText = if (u.size > 0) " (" + android.text.format.Formatter.formatFileSize(a, u.size) + ")" else ""
+        val type = if (u.channel == CHANNEL_CI) "CI build (for testing)" else "Release"
+        val msg = "New: " + u.label + sizeText + "\n" +
+            "Installed: Filezy " + installedName(a) + " (build " + installedCode(a) + ")\n" +
+            "Type: " + type +
+            (if (notes.isNotEmpty()) "\n\nWhat's new:\n" + notes else "")
         MaterialAlertDialogBuilder(a)
             .setTitle("Update available")
-            .setMessage(u.label + sizeText + "\nInstalled: " + installedName(a) + "\n\n" + notes)
+            .setMessage(msg)
             .setPositiveButton("Download and install") { _, _ -> startDownload(a, u) }
             .setNegativeButton("Later", null)
             .show()

@@ -9,6 +9,9 @@
 - "Make Release" asks for a description that is shown on the release page.
 - Fix: in Information > Checksums the keyboard did not open to paste a checksum to compare.
 - Settings > About shows the real version.
+- The "Update available" box shows the new version, the installed version, the update type and "What's new": for a release
+  its description and notes, for a CI build the last commits and the newest notes from CHANGES.md.
+- The update check reads the normal GitHub pages first, so it works on shared networks where the GitHub API limit is already used up; the API (with your GitHub login when you have one) is only the fallback.
 
 # Changes (v0.26)
 - Builds and releases now run on GitHub Actions: "Build Filezy CI" (compile check), "Build Filezy" (APK as a download) and

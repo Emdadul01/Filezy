@@ -93,6 +93,8 @@ jobs:
             echo
             echo "SHA-256: \`$(cut -d' ' -f1 "dist/Filezy-v${v}.apk.sha256")\`"
           } > notes.md
+          # the same text as a small file on the release: the Filezy app shows it under "What's new"
+          cp notes.md dist/notes.md
 
       - name: Publish release
         env:
