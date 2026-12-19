@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="folderFront" format="color" />
+    <attr name="folderBack" format="color" />
+    <attr name="toolbarBg" format="color" />
+
+    <!-- Interface styles (Settings > Interface > Interface style). Every style fills these in. -->
+    <!-- title / icon color on the top bar -->
+    <attr name="fzToolbarContent" format="color" />
+    <!-- drawable of the top bar (uses toolbarBg inside, so "Toolbar color" still works) -->
+    <attr name="fzToolbarBackground" format="reference|color" />
+    <!-- bottom bars: selection, paste, progress, folder pick -->
+    <attr name="fzBarBackground" format="reference|color" />
+    <!-- the path (breadcrumb) strip under the top bar -->
+    <attr name="fzPathBackground" format="reference|color" />
+    <!-- one part of the path -->
+    <attr name="fzCrumbBackground" format="reference|color" />
+    <!-- file row layouts: list and grid -->
+    <attr name="fzRowLayout" format="reference" />
+    <attr name="fzGridLayout" format="reference" />
+    <!-- surface of a file card / icon tile / selected row / hairline -->
+    <attr name="fzCard" format="color" />
+    <attr name="fzTile" format="color" />
+    <attr name="fzSelected" format="color" />
+    <attr name="fzDivider" format="color" />
+
+    <!-- ZArchiver style: folder icon colors (used by the za_* icons), row / popup / selection colors -->
+    <attr name="zFolder" format="color" />
+    <attr name="zFolderDark" format="color" />
+    <attr name="zFolderAccent" format="color" />
+    <attr name="zRowBg" format="color" />
+    <attr name="zSubText" format="color" />
+    <attr name="zToolbarRoot" format="color" />
+    <attr name="zPopupBg" format="color" />
+    <attr name="zPrimary" format="color" />
+    <attr name="zSelect" format="color" />
+    <attr name="zSheetBg" format="color" />
+</resources>

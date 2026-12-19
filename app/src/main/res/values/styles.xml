@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Top bar: colors and background come from the interface style -->
+    <style name="Widget.Filezy.Toolbar" parent="Widget.MaterialComponents.Toolbar">
+        <item name="android:background">?attr/fzToolbarBackground</item>
+        <item name="android:theme">@style/ThemeOverlay.Filezy.Toolbar</item>
+        <item name="popupTheme">@style/ThemeOverlay.Filezy.Popup</item>
+        <item name="titleTextColor">?attr/fzToolbarContent</item>
+        <item name="subtitleTextColor">?attr/fzToolbarContent</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <!-- Icons, title and search text on the top bar use the style's header content color -->
+    <style name="ThemeOverlay.Filezy.Toolbar" parent="">
+        <item name="colorControlNormal">?attr/fzToolbarContent</item>
+        <item name="colorControlActivated">?attr/fzToolbarContent</item>
+        <item name="android:textColorPrimary">?attr/fzToolbarContent</item>
+        <item name="android:textColorSecondary">?attr/fzToolbarContent</item>
+        <item name="android:textColorHint">?attr/fzToolbarContent</item>
+    </style>
+
+    <!-- Overflow menu: back to the normal text colors, whatever the top bar uses -->
+    <style name="ThemeOverlay.Filezy.Popup" parent="">
+        <item name="colorControlNormal">?attr/colorOnSurface</item>
+        <item name="colorControlActivated">?attr/colorOnSurface</item>
+        <item name="android:textColorPrimary">?attr/colorOnSurface</item>
+        <item name="android:textColorSecondary">?attr/colorOnSurface</item>
+        <item name="android:textColorHint">?attr/colorOnSurface</item>
+    </style>
+
+    <!-- Corner shapes of the three interface styles -->
+    <style name="ShapeAppearance.Filezy.Small.Calm" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Medium.Calm" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Large.Calm" parent="ShapeAppearance.MaterialComponents.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Small.Bold" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Medium.Bold" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Large.Bold" parent="ShapeAppearance.MaterialComponents.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">32dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Small.Pro" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Medium.Pro" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Large.Pro" parent="ShapeAppearance.MaterialComponents.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+
+    <!-- Floating button shapes (Bold keeps the round one) -->
+    <style name="ShapeAppearanceOverlay.Filezy.FabCalm" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">18dp</item>
+    </style>
+    <style name="ShapeAppearanceOverlay.Filezy.FabPro" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+    <style name="Widget.Filezy.Fab.Calm" parent="Widget.MaterialComponents.FloatingActionButton">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Filezy.FabCalm</item>
+    </style>
+    <style name="Widget.Filezy.Fab.Pro" parent="Widget.MaterialComponents.FloatingActionButton">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Filezy.FabPro</item>
+    </style>
+
+    <style name="Widget.Filezy.Fab.Zar" parent="Widget.MaterialComponents.FloatingActionButton">
+        <item name="backgroundTint">@color/zar_primary</item>
+        <item name="tint">#FFFFFF</item>
+        <item name="elevation">6dp</item>
+        <item name="pressedTranslationZ">6dp</item>
+    </style>
+
+    <!-- Folder icon colors (applied at runtime on top of the theme) -->
+    <style name="FolderOrange">
+        <item name="zFolder">#FF9800</item>
+        <item name="zFolderDark">#E65100</item>
+        <item name="folderFront">#FF9800</item>
+        <item name="folderBack">#E65100</item>
+    </style>
+    <style name="FolderBlue">
+        <item name="zFolder">#42A5F5</item>
+        <item name="zFolderDark">#1565C0</item>
+        <item name="folderFront">#42A5F5</item>
+        <item name="folderBack">#1565C0</item>
+    </style>
+    <style name="FolderGreen">
+        <item name="zFolder">#66BB6A</item>
+        <item name="zFolderDark">#2E7D32</item>
+        <item name="folderFront">#66BB6A</item>
+        <item name="folderBack">#2E7D32</item>
+    </style>
+    <style name="FolderRed">
+        <item name="zFolder">#EF5350</item>
+        <item name="zFolderDark">#C62828</item>
+        <item name="folderFront">#EF5350</item>
+        <item name="folderBack">#C62828</item>
+    </style>
+    <style name="FolderGray">
+        <item name="zFolder">#90A4AE</item>
+        <item name="zFolderDark">#546E7A</item>
+        <item name="folderFront">#90A4AE</item>
+        <item name="folderBack">#546E7A</item>
+    </style>
+
+    <!-- Toolbar colors -->
+    <style name="ToolbarBlue">
+        <item name="toolbarBg">#1E6FD9</item>
+        <item name="colorSecondary">#1E6FD9</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fzToolbarContent">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="ToolbarTeal">
+        <item name="toolbarBg">#00897B</item>
+        <item name="colorSecondary">#00897B</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fzToolbarContent">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="ToolbarGreen">
+        <item name="toolbarBg">#2E7D32</item>
+        <item name="colorSecondary">#2E7D32</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fzToolbarContent">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="ToolbarOrange">
+        <item name="toolbarBg">#E65100</item>
+        <item name="colorSecondary">#E65100</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fzToolbarContent">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="ToolbarPurple">
+        <item name="toolbarBg">#6A1B9A</item>
+        <item name="colorSecondary">#6A1B9A</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fzToolbarContent">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="ToolbarRed">
+        <item name="toolbarBg">#C62828</item>
+        <item name="colorSecondary">#C62828</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fzToolbarContent">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="ToolbarGray">
+        <item name="toolbarBg">#455A64</item>
+        <item name="colorSecondary">#455A64</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fzToolbarContent">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

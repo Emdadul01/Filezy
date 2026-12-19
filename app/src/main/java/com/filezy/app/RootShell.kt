@@ -1,0 +1,162 @@
+package com.filezy.app
+
+import java.io.InputStream
+import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+/** Very small helper to run commands through `su`. Must be called off the main thread. */
+object RootShell {
+
+    fun q(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
+    @Volatile
+    private var suArgs: List<String>? = null
+
+    /**
+     * Android 11+ gives every app its own mount namespace in which the data folders of OTHER apps are hidden.
+     * A plain `su -c` can inherit that view, so /data/user/0/<other app> looks missing. Prefer `su -M -c`
+     * (global namespace, supported by Magisk and KernelSU) and keep the first form that gives root and shows other apps' folders.
+     */
+    @Synchronized
+    private fun suPrefix(): List<String> {
+        suArgs?.let { return it }
+        val variants = listOf(listOf("su", "-M", "-c"), listOf("su", "--mount-master", "-c"), listOf("su", "-c"))
+        var firstRoot: List<String>? = null
+        for (v in variants) {
+            val out = try {
+                val p = ProcessBuilder(v + "id; ls /data/user/0 2>/dev/null | wc -l").redirectErrorStream(true).start()
+                val t = p.inputStream.bufferedReader().use { it.readText() }
+                p.waitFor()
+                t
+            } catch (e: Exception) {
+                continue
+            }
+            if (!out.contains("uid=0")) continue
+            if (firstRoot == null) firstRoot = v
+            val n = out.lineSequence().map { it.trim().toIntOrNull() }.filterNotNull().lastOrNull() ?: 0
+            if (n > 1) {
+                suArgs = v
+                return v
+            }
+        }
+        if (firstRoot != null) suArgs = firstRoot
+        return firstRoot ?: listOf("su", "-c")
+    }
+
+    private fun suCmd(cmd: String): List<String> = suPrefix() + cmd
+
+    fun run(cmd: String): Pair<Int, String> = try {
+        val p = ProcessBuilder(suCmd(cmd)).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().use { it.readText() }
+        p.waitFor() to out
+    } catch (e: Exception) {
+        -1 to ""
+    }
+
+    /** Reads up to [max] chars of a stream (keeps reading so the process never blocks on a full pipe). */
+    private fun drain(ins: InputStream, max: Int = 4000): String {
+        val sb = StringBuilder()
+        try {
+            ins.bufferedReader().use { r ->
+                val buf = CharArray(2048)
+                while (true) {
+                    val n = r.read(buf)
+                    if (n < 0) break
+                    if (sb.length < max) sb.append(buf, 0, minOf(n, max - sb.length))
+                }
+            }
+        } catch (e: Exception) {
+            // ignore
+        }
+        return sb.toString()
+    }
+
+    /** Runs [cmd] as root and hands its binary stdout to [read] (used for `tar -c ... -`). Returns exit code to stderr text. */
+    fun streamOut(cmd: String, read: (InputStream) -> Unit): Pair<Int, String> {
+        return try {
+            val p = ProcessBuilder(suCmd(cmd)).start()
+            var err = ""
+            val t = Thread { err = drain(p.errorStream, 100000) }
+            t.start()
+            try {
+                read(p.inputStream)
+            } catch (e: Exception) {
+                p.destroy()
+                throw e
+            }
+            val code = p.waitFor()
+            t.join(3000)
+            code to err
+        } catch (e: Exception) {
+            -1 to (e.message ?: "")
+        }
+    }
+
+    /** Runs [cmd] as root and feeds [write] into its stdin (used for `tar -x ... -`). Returns exit code to output text. */
+    fun streamIn(cmd: String, write: (OutputStream) -> Unit): Pair<Int, String> {
+        return try {
+            val p = ProcessBuilder(suCmd(cmd)).redirectErrorStream(true).start()
+            var out = ""
+            val t = Thread { out = drain(p.inputStream, 100000) }
+            t.start()
+            try {
+                p.outputStream.use { write(it) }
+            } catch (e: java.io.IOException) {
+                // the command may stop reading early (it failed): its exit code and text explain why
+            }
+            val code = p.waitFor()
+            t.join(3000)
+            code to out
+        } catch (e: Exception) {
+            -1 to (e.message ?: "")
+        }
+    }
+
+    private fun ok(cmd: String): Boolean = run(cmd).first == 0
+
+    fun isAvailable(): Boolean {
+        val (code, out) = run("id")
+        return code == 0 && out.contains("uid=0")
+    }
+
+    fun exists(path: String) = ok("[ -e ${q(path)} ]")
+    fun delete(path: String) = ok("rm -rf ${q(path)}")
+    fun mkdir(path: String) = ok("mkdir -p ${q(path)}")
+    fun touch(path: String) = ok("touch ${q(path)}")
+    fun move(src: String, dest: String) = ok("mv ${q(src)} ${q(dest)}")
+    fun copy(src: String, dest: String) = ok("cp -a ${q(src)} ${q(dest)}")
+    fun isDir(path: String) = ok("[ -d ${q(path)} ]")
+
+    /** Copies the CONTENT of folder [src] into the existing folder [dest] (overwrites same names, keeps the rest). */
+    fun mergeCopy(src: String, dest: String) = ok("cp -a ${q(src)}/. ${q(dest)}/")
+    fun restorecon(path: String) = ok("restorecon -R ${q(path)}")
+
+    private val lsRegex = Regex(
+        "^([-dlcbps])([rwxsStT-]{9})\\S*\\s+\\d+\\s+\\S+\\s+\\S+\\s+(\\d+)\\s+" +
+            "(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2})\\s+(.+)$"
+    )
+
+    fun list(dir: String): List<FileEntry>? {
+        val base = if (dir.endsWith("/")) dir else "$dir/"
+        val (code, out) = run("ls -lAL ${q(base)}")
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val res = ArrayList<FileEntry>()
+        for (line in out.lineSequence()) {
+            val m = lsRegex.find(line.trimEnd()) ?: continue
+            val (type, perm, size, date, time, name) = m.destructured
+            res.add(
+                FileEntry(
+                    base + name,
+                    name,
+                    type == "d",
+                    size.toLongOrNull() ?: 0L,
+                    fmt.parse("$date $time")?.time ?: 0L,
+                    type + perm
+                )
+            )
+        }
+        if (res.isEmpty() && code != 0) return null
+        return res
+    }
+}

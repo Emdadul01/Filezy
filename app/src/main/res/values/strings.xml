@@ -1,0 +1,1004 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Filezy</string>
+    <string name="settings">Settings</string>
+    <string name="sort_by">Sort by</string>
+    <string name="show_hidden">Show hidden files</string>
+    <string name="refresh">Refresh</string>
+    <string name="go_to">Go to</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Filter, or press search for deep search</string>
+    <string name="searching">Searching...</string>
+    <string name="create">Create</string>
+    <string name="notif_channel">Background tasks</string>
+    <string name="notif_working">Working...</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="paused">paused</string>
+    <string name="task_done">Done</string>
+    <string name="task_failed">Failed</string>
+    <string name="split_size_mb">Part size (MB)</string>
+    <string name="split_too_many">Too many parts. Use a bigger part size.</string>
+    <string name="joining">Joining</string>
+    <string name="join_parts">Join parts</string>
+    <string name="join_extract">Join and extract</string>
+    <string name="joined">Parts joined</string>
+    <string name="missing_parts">Some parts are missing</string>
+    <string name="install">Install</string>
+    <string name="installing">Installing...</string>
+    <string name="install_allow">Allow Filezy to install apps, then try again</string>
+    <string name="install_failed">Install failed: %s</string>
+    <string name="install_ok">Installed</string>
+    <string name="tool_compare">Compare folders</string>
+    <string name="tool_apk">APK manager</string>
+    <string name="compare_pick_a">Pick the first folder (A)</string>
+    <string name="compare_pick_b">Pick the second folder (B)</string>
+    <string name="compare_scanning">Comparing: %s</string>
+    <string name="compare_only_a">Only in A</string>
+    <string name="compare_only_b">Only in B</string>
+    <string name="compare_a_newer">Newer in A</string>
+    <string name="compare_b_newer">Newer in B</string>
+    <string name="compare_conflict">Different, same date</string>
+    <string name="compare_summary">%1$d differences, %2$d identical files</string>
+    <string name="compare_identical">The folders are identical</string>
+    <string name="compare_a_to_b">Copy A to B</string>
+    <string name="compare_b_to_a">Copy B to A</string>
+    <string name="compare_contents">Compare file contents (slower)</string>
+    <string name="compare_confirm">Copy %1$d file(s) from %2$s to %3$s?</string>
+    <string name="compare_copied">Copied %d file(s)</string>
+    <string name="apk_backup">Backup APK</string>
+    <string name="apk_share">Share APK</string>
+    <string name="apk_launch">Open app</string>
+    <string name="apk_info">App info</string>
+    <string name="apk_uninstall">Uninstall</string>
+    <string name="apk_show_system">Show system apps</string>
+    <string name="apk_backed_up">Saved to %s</string>
+    <string name="apk_loading">Loading apps...</string>
+    <string name="apk_count">%d apps</string>
+    <string name="peek_no_preview">No preview for this file type</string>
+    <string name="peek_folder_items">%d items</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="pdf_error">Cannot open this PDF (it may be password protected)</string>
+    <string name="editor_find">Find</string>
+    <string name="editor_replace">Replace</string>
+    <string name="editor_replace_all">All</string>
+    <string name="editor_goto">Go to line</string>
+    <string name="editor_wrap">Word wrap</string>
+    <string name="editor_lines">Line numbers</string>
+    <string name="editor_size_up">Larger text</string>
+    <string name="editor_size_down">Smaller text</string>
+    <string name="editor_case">Aa</string>
+    <string name="editor_matches">%d matches</string>
+    <string name="editor_no_match">No matches</string>
+    <string name="editor_word">W</string>
+    <string name="editor_regex">.*</string>
+    <string name="editor_language">Syntax</string>
+    <string name="editor_auto">Auto-detect</string>
+    <string name="editor_auto_detected">Auto-detect (%s)</string>
+    <string name="editor_comment">Toggle comment</string>
+    <string name="editor_eol">Line endings</string>
+    <string name="editor_bad_regex">Invalid expression</string>
+    <string name="editor_replaced">%d replaced</string>
+    <string name="editor_copy_too_big">Selection is too large for the clipboard</string>
+    <string name="editor_binary">This file looks binary, opened read-only</string>
+    <string name="editor_recovered">Recovered unsaved changes</string>
+    <string name="editor_saved_utf8">Saved as UTF-8 (the old encoding cannot hold some characters)</string>
+    <string name="editor_status_selected">%d selected</string>
+    <string name="editor_status_lines">%d lines</string>
+    <string name="editor_large_note">Large file: read-only view</string>
+    <string name="editor_indexing">Indexing lines... %d</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="line_number">Line number</string>
+
+    <string name="cannot_read">Cannot read this folder</string>
+    <string name="tools">Tools</string>
+    <string name="tool_junk">Junk cleaner</string>
+    <string name="rescan">Rescan</string>
+    <string name="junk_scanning">Scanning: %s</string>
+    <string name="junk_none">No junk found</string>
+    <string name="junk_found">Found %s of junk</string>
+    <string name="junk_clean">Clean selected (%s)</string>
+    <string name="junk_confirm">Delete %d selected item(s)? This cannot be undone.</string>
+    <string name="junk_freed">Freed %s</string>
+    <string name="junk_cleaning">Cleaning...</string>
+    <string name="junk_cat_empty_dirs">Empty folders</string>
+    <string name="junk_cat_zero">Empty (0 byte) files</string>
+    <string name="junk_cat_thumbs">Thumbnail caches</string>
+    <string name="junk_cat_apks">Installed APK files</string>
+    <string name="junk_cat_temp">Temporary files</string>
+    <string name="junk_summary">%1$d items, %2$s</string>
+    <string name="basket_add">Add to basket</string>
+    <string name="basket_added">%d item(s) in basket</string>
+    <string name="basket_items">Items</string>
+    <string name="basket_title">Basket</string>
+    <string name="basket_hint">Tap here to switch copy / move</string>
+    <string name="prop_checksums">Checksums</string>
+    <string name="prop_compare_hint">Paste a hash to compare</string>
+    <string name="prop_match">Match (%s)</string>
+    <string name="prop_nomatch">Does not match</string>
+    <string name="prop_calculating">Calculating...</string>
+    <string name="prop_contents">Contains: %1$d files, %2$d folders</string>
+    <string name="prop_total">Total size</string>
+    <string name="prop_location">Location</string>
+    <string name="prop_many_locations">Several locations</string>
+    <string name="show_root_place">Show ROOT in locations</string>
+
+    <string name="menu_new_folder">New folder</string>
+    <string name="abort_confirm">Abort the running process?</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="reset">Reset</string>
+    <string name="overwrite_message">This folder already contains files. Files with the same names will be overwritten. Continue?</string>
+    <string name="about">About</string>
+
+    <string name="new_file">New file</string>
+    <string name="pick_archive_title">Select items to compress</string>
+    <string name="pick_archive_hint">Select files or folders, then tap the Compress icon on top</string>
+    <string name="up_entry">Show parent folder entry (..)</string>
+    <string name="up_entry_desc">Show a ".." row at the top of the list. Tap it to go back to the parent folder.</string>
+    <string name="new_folder">Folder</string>
+    <string name="new_text_file">Text file (.txt)</string>
+    <string name="new_empty_file">Empty file</string>
+    <string name="copy">Copy</string>
+    <string name="cut">Cut</string>
+    <string name="rename">Rename</string>
+    <string name="delete">Delete</string>
+    <string name="share">Share</string>
+    <string name="compress">Compress</string>
+    <string name="extract">Extract</string>
+    <string name="properties">Information</string>
+    <string name="select_all">Select all</string>
+    <string name="more">More</string>
+    <string name="paste">Paste</string>
+    <string name="cancel">Cancel</string>
+    <string name="open">Open</string>
+    <string name="open_with">Open with...</string>
+    <string name="extract_all">Extract all...</string>
+    <string name="open_as_text">Open as text</string>
+    <string name="device_storage">Device storage</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="discard">Discard</string>
+    <string name="unsaved_changes">Save changes before closing?</string>
+    <string name="file_too_large">File is too large to edit (max 2 MB)</string>
+    <string name="selected_count">%d selected</string>
+    <string name="items_summary">%1$d file(s), %2$d folder(s)</string>
+    <string name="ready_copy">%d item(s) ready to copy</string>
+    <string name="ready_move">%d item(s) ready to move</string>
+    <string name="delete_confirm">Delete %d item(s)? This cannot be undone.</string>
+    <string name="some_failed">Some items could not be processed</string>
+    <string name="already_exists">A file with that name already exists</string>
+    <string name="failed">Failed</string>
+    <string name="cancelled">Cancelled</string>
+    <string name="cancelling">Cancelling...</string>
+    <string name="copying">Copying</string>
+    <string name="moving">Moving</string>
+    <string name="deleting">Deleting</string>
+    <string name="extracting">Extracting</string>
+    <string name="compressing">Compressing</string>
+    <string name="reading_archive">Reading archive</string>
+    <string name="extracted">Extracted</string>
+    <string name="compressed">Archive created</string>
+    <string name="empty_folder">Empty folder</string>
+    <string name="no_app">No app found to open this file</string>
+    <string name="perm_message">File access permission is needed to browse your files.</string>
+    <string name="grant_access">Grant access</string>
+    <string name="picker_title">Select files</string>
+    <string name="picker_selected">%d selected</string>
+    <string name="picker_internal">Internal storage</string>
+    <string name="extract_here">Extract here</string>
+    <string name="extract_to_folder">Extract to %s/</string>
+    <string name="extract_to_dots">Extract to...</string>
+    <string name="select_here">Select this folder</string>
+    <string name="view_contents">View</string>
+    <string name="enter_password">Enter password</string>
+    <string name="wrong_password">Wrong password, try again</string>
+    <string name="password_hint">Password</string>
+    <string name="archive_name_hint">Archive name</string>
+    <string name="format">Format</string>
+    <string name="level">Compression level</string>
+    <string name="password_zip_only">Password (ZIP only, optional)</string>
+    <string name="internal_storage">Internal storage</string>
+    <string name="sd_card">SD card / USB</string>
+    <string name="root_dir">/ (root)</string>
+    <string name="root_mode">Root mode</string>
+    <string name="root_mode_desc">Use su to browse and edit protected folders like /data and /system. Needs a rooted device.</string>
+    <string name="root_unavailable">Root access not available</string>
+    <string name="hidden_desc">Show files and folders that start with a dot</string>
+    <string name="default_sort">Default sort</string>
+    <string name="prop_name">Name</string>
+    <string name="prop_path">Path</string>
+    <string name="prop_size">Size</string>
+    <string name="prop_modified">Modified</string>
+    <string name="prop_perms">Permissions</string>
+    <string name="archive_empty">Archive is empty</string>
+    <string name="version_text">Filezy 0.9</string>
+    <string-array name="sort_options">
+        <item>Name</item>
+        <item>Size</item>
+        <item>Date</item>
+        <item>Type</item>
+    </string-array>
+    <string-array name="archive_formats">
+        <item>ZIP</item>
+        <item>7z</item>
+        <item>TAR</item>
+        <item>TAR.GZ</item>
+        <item>TAR.BZ2</item>
+        <item>TAR.XZ</item>
+    </string-array>
+    <string-array name="compress_levels">
+        <item>No compression</item>
+        <item>Fastest</item>
+        <item>Fast</item>
+        <item>Normal</item>
+        <item>Maximum</item>
+        <item>Ultra</item>
+    </string-array>
+    <string-array name="zip_encryption">
+        <item>Data (ZipCrypto)</item>
+        <item>Data (AES-128)</item>
+        <item>Data (AES-256)</item>
+    </string-array>
+    <string name="encryption">Encryption</string>
+    <string name="delete_source_after">Delete source files after compression</string>
+    <string name="split_volumes">Split into volumes</string>
+    <string name="split_custom_invalid">Enter a part size in MB</string>
+    <string-array name="split_volume_sizes">
+        <item>No</item>
+        <item>100 MB</item>
+        <item>650 MB</item>
+        <item>1 GB</item>
+        <item>2 GB</item>
+        <item>4 GB</item>
+        <item>Custom (MB)</item>
+    </string-array>
+    <string name="select">Select</string>
+    <string name="renaming">Renaming</string>
+    <string name="adding_to_archive">Adding to archive</string>
+    <string name="arc_zip_only">Editing inside an archive is supported for ZIP files only</string>
+    <string name="arc_paste_self">Cannot add an archive into itself</string>
+    <string name="pick_folder_a">Select folder A</string>
+    <string name="pick_folder_b">Select folder B</string>
+    <string name="pick_folder_hint">Open the folder you want, then tap Select</string>
+    <string name="compare_same_folder">Folder B must be different from folder A</string>
+    <string name="folder_a">Folder A</string>
+    <string name="folder_b">Folder B</string>
+
+    <!-- Duplicate and similar finder -->
+    <string name="tool_dup">Duplicate and similar finder</string>
+    <string name="dup_scan_in">Scan in</string>
+    <string name="dup_change_folder">Change</string>
+    <string name="dup_file_types">File types</string>
+    <string name="dup_type_photos">Photos</string>
+    <string name="dup_type_text">Text</string>
+    <string name="dup_type_pdf">PDF</string>
+    <string name="dup_type_apk">APK</string>
+    <string name="dup_similar_photos">Also find similar photos</string>
+    <string name="dup_similar_hint">Finds photos that look alike even if their size, quality or format differ. The first scan is slower.</string>
+    <string name="dup_sensitivity">Match level</string>
+    <string-array name="dup_sensitivity">
+        <item>Strict (almost identical)</item>
+        <item>Normal</item>
+        <item>Loose (more results)</item>
+    </string-array>
+    <string name="dup_scan">Scan</string>
+    <string name="dup_delete">Delete selected (%s)</string>
+    <string name="dup_options">Scan options</string>
+    <string name="dup_keep_oldest">Select all except the oldest</string>
+    <string name="dup_keep_newest">Select all except the newest</string>
+    <string name="dup_keep_largest">Select all except the largest</string>
+    <string name="dup_clear_selection">Clear selection</string>
+    <string name="dup_scanning">Scanning: %s</string>
+    <string name="dup_checking">Checking: %1$s (%2$d%%)</string>
+    <string name="dup_found">%1$d groups, %2$s can be freed</string>
+    <string name="dup_none">No duplicates found</string>
+    <string name="dup_group_exact">Identical files (%d)</string>
+    <string name="dup_group_similar">Similar photos (%d)</string>
+    <string name="dup_group_summary">%s can be freed</string>
+    <string name="dup_suggested_keep">Suggested to keep</string>
+    <string name="dup_keep_one">Keep at least one file in each group</string>
+    <string name="dup_confirm_delete">Delete %1$d file(s), %2$s? This cannot be undone.</string>
+    <string name="dup_deleting">Deleting...</string>
+    <string name="dup_deleted">Deleted %1$d file(s), freed %2$s</string>
+    <string name="dup_pick_type">Select at least one file type</string>
+    <string name="dup_cancelled">Scan cancelled</string>
+
+    <!-- Dual pane -->
+    <string name="tool_dual">Dual pane</string>
+    <string name="dual_copy_other">Copy to other</string>
+    <string name="dual_move_other">Move to other</string>
+    <string name="dual_new_folder">New folder</string>
+    <string name="dual_new_tab">New tab</string>
+    <string name="dual_close_tab">Close tab</string>
+    <string name="dual_up">Up</string>
+    <string name="dual_back">Back</string>
+    <string name="dual_forward">Forward</string>
+    <string name="dual_info">Folders: %1$d  Files: %2$d  Disk: %3$s</string>
+    <string name="dual_info_sel">%1$d selected  |  Folders: %2$d  Files: %3$d</string>
+    <string name="dual_max_tabs">At most %d tabs per pane</string>
+    <string name="dual_swap">Swap panes</string>
+    <string name="dual_mirror">Show this folder in both panes</string>
+    <string name="dual_layout">Homepage</string>
+    <string-array name="dual_layout_options">
+        <item>Single page</item>
+        <item>Two panes: side by side</item>
+        <item>Two panes: top and bottom</item>
+        <item>Two pages: swipe left / right</item>
+    </string-array>
+    <string name="dual_drop">Drag and drop action</string>
+    <string-array name="dual_drop_options">
+        <item>Ask every time</item>
+        <item>Copy</item>
+        <item>Move</item>
+    </string-array>
+    <string name="dual_drop_title">Drop %1$d item(s) into %2$s</string>
+    <string name="dual_drop_self">A folder cannot be put inside itself</string>
+    <string name="dual_already_there">The items are already in that folder</string>
+    <string name="dual_select_first">Select files first (tap the icon on the left)</string>
+    <string name="dual_selected">%d selected</string>
+    <string name="dual_open_new_tab">Open in new tab</string>
+    <string name="dual_extract_other">Extract to the other pane</string>
+    <string name="dual_places">Go to</string>
+    <string name="dual_close_others">Close other tabs</string>
+    <string name="dual_duplicate_tab">Duplicate tab</string>
+
+    <!-- Wi-Fi Direct transfer -->
+    <string name="tool_wifi_direct">Wi-Fi Direct transfer</string>
+    <string name="wd_send">Send files</string>
+    <string name="wd_receive">Receive files</string>
+    <string name="wd_choose_hint">Both phones need Filezy. Tap Send on one phone and Receive on the other. No internet or router is needed.</string>
+    <string name="wd_add_files">Add files</string>
+    <string name="wd_clear">Clear</string>
+    <string name="wd_view_list">View list</string>
+    <string name="wd_list_title">Files to send (%1$d)</string>
+    <string name="wd_list_hint">Untick a file to remove it from the list</string>
+    <string name="wd_list_none">No files selected yet</string>
+    <string name="wd_items">%1$d file(s), %2$s</string>
+    <string name="wd_no_items">No files chosen yet</string>
+    <string name="wd_searching">Looking for nearby phones...</string>
+    <string name="wd_receive_ready">Ready. Waiting for the sending phone...</string>
+    <string name="wd_visible_as">This phone: %s</string>
+    <string name="wd_peers">Nearby phones (tap one to send)</string>
+    <string name="wd_connecting">Connecting to %s... accept the invitation on the other phone</string>
+    <string name="wd_connected">Connected. Starting the transfer...</string>
+    <string name="wd_waiting_sender">Waiting for the other phone to join...</string>
+    <string name="wd_perm_needed">Permission is needed to find nearby phones</string>
+    <string name="wd_wifi_off">Wi-Fi is off. Turn it on to use Wi-Fi Direct.</string>
+    <string name="wd_open_wifi">Wi-Fi settings</string>
+    <string name="wd_unsupported">This phone does not support Wi-Fi Direct</string>
+    <string name="wd_err_unsupported">Wi-Fi Direct is not supported on this phone</string>
+    <string name="wd_err_busy">The phone is busy. Wait a moment and try again</string>
+    <string name="wd_err_generic">Could not start. Make sure Wi-Fi is on (and Location on Android 12 or older), then try again</string>
+    <string name="wd_connect_failed">Could not connect. Try again</string>
+    <string name="wd_offer_title">Receive files?</string>
+    <string name="wd_offer_msg">%1$s wants to send %2$d file(s), %3$s.\n\nSave to: %4$s</string>
+    <string name="wd_accept">Accept</string>
+    <string name="wd_decline">Decline</string>
+    <string name="wd_sending">Sending to %s</string>
+    <string name="wd_receiving">Receiving files</string>
+    <string name="wd_progress">%1$s of %2$s  |  %3$s/s  |  %4$s left</string>
+    <string name="wd_progress_plain">%1$s of %2$s</string>
+    <string name="wd_done_sent">Sent %d file(s)</string>
+    <string name="wd_done_received">Received %1$d file(s), %2$s</string>
+    <string name="wd_failed_some">%d file(s) failed</string>
+    <string name="wd_rejected">The other phone declined the files</string>
+    <string name="wd_rejected_space">The other phone does not have enough free space</string>
+    <string name="wd_show_files">Show files</string>
+    <string name="wd_done">Done</string>
+    <string name="wd_cancel_confirm">Stop the transfer?</string>
+    <string name="wd_timeout">The other phone did not connect in time</string>
+    <string name="wd_no_readable">None of the chosen files can be read</string>
+    <string name="wd_send_via">Send via Wi-Fi Direct</string>
+    <string name="wd_try_again">Try again</string>
+    <string name="wd_peer_status_available">Available</string>
+    <string name="wd_peer_status_invited">Invited</string>
+    <string name="wd_peer_status_connected">Connected</string>
+    <string name="wd_peer_status_other">Not available</string>
+
+    <!-- paste: "already exists" dialog -->
+    <string name="ov_title_file">Overwrite file?</string>
+    <string name="ov_title_folder">Overwrite folder?</string>
+    <string name="ov_file_exists">File %s already exists.</string>
+    <string name="ov_folder_exists">Folder %s already exists.</string>
+    <string name="ov_existing_file">Existing file</string>
+    <string name="ov_existing_folder">Existing folder</string>
+    <string name="ov_replace_with">Replace with</string>
+    <string name="ov_size">Size: %s</string>
+    <string name="ov_items">Items: %d</string>
+    <string name="ov_modified">Last modification: %s</string>
+    <string name="ov_apply_all">Apply to all files</string>
+    <string name="ov_merge_hint">Replace merges the two folders: files with the same name are overwritten, other files are kept.</string>
+    <string name="ov_skip">Skip</string>
+    <string name="ov_replace">Replace</string>
+
+    <!-- GitHub push -->
+    <string name="tool_github">Push folder to GitHub</string>
+    <string name="tool_drive">Google Drive backup</string>
+    <string name="gh_push_folder">Push to GitHub</string>
+    <string name="gh_account">GitHub account</string>
+    <string name="gh_not_signed_in">Not signed in</string>
+    <string name="gh_signed_in_as">Signed in as %s</string>
+    <string name="gh_sign_in">Sign in with GitHub</string>
+    <string name="gh_use_token">Use a token</string>
+    <string name="gh_sign_out">Sign out</string>
+    <string name="gh_step_folder">1. Folder to push</string>
+    <string name="gh_no_folder">No folder chosen</string>
+    <string name="gh_choose_folder">Choose folder</string>
+    <string name="gh_step_repo">2. Repository</string>
+    <string name="gh_no_repo">No repository chosen</string>
+    <string name="gh_choose_repo">Choose repository</string>
+    <string name="gh_new_repo">New repository</string>
+    <string name="gh_branch_hint">Branch (empty = default branch)</string>
+    <string name="gh_subdir_hint">Folder inside the repository (empty = top level)</string>
+    <string name="gh_step_mode">4. What happens to files already in the repository?</string>
+    <string name="gh_mode_add">Add and update only (safe)</string>
+    <string name="gh_mode_add_desc">New files are added, files with the same name are replaced. Nothing is deleted from the repository, even if it is not in your folder.</string>
+    <string name="gh_mode_mirror">Replace everything (mirror)</string>
+    <string name="gh_mode_mirror_desc">The repository becomes exactly like your folder. Files that are in the repository but not in your folder are DELETED. Files you left out with the ignore rules are removed from the repository too. Old versions stay in the commit history.</string>
+    <string name="gh_commit_hint">Commit message</string>
+    <string name="gh_default_message">Update from Filezy</string>
+    <string name="gh_check">Check changes</string>
+    <string name="gh_push">Push to GitHub</string>
+    <string name="gh_view_list">View file list</string>
+    <string name="gh_open_commit">Open on GitHub</string>
+    <string name="gh_checking">Comparing the folder with GitHub...</string>
+    <string name="gh_pushing">Pushing...</string>
+    <string name="gh_keep_open">You can leave this screen: it keeps going in the background.</string>
+    <string name="gh_need_signin">Sign in to GitHub first</string>
+    <string name="gh_need_folder">Choose a folder first</string>
+    <string name="gh_need_repo">Choose a repository first</string>
+    <string name="gh_nothing">Nothing to push: the repository already has exactly these files.</string>
+    <string name="gh_confirm_title">Push to GitHub?</string>
+    <string name="gh_confirm_delete_warning">%d file(s) will be DELETED from the repository.</string>
+    <string name="gh_pushed">Pushed</string>
+    <string name="gh_sign_in_title">Sign in with GitHub</string>
+    <string name="gh_client_id_help">Sign-in needs a free GitHub OAuth App (one time, about a minute): on github.com open Settings > Developer settings > OAuth Apps > New OAuth App, enter any name and any URL, tick \"Enable Device Flow\", save, then paste the Client ID here.</string>
+    <string name="gh_client_id_hint">Client ID</string>
+    <string name="gh_continue">Continue</string>
+    <string name="gh_device_message">Open github.com/login/device and enter this code:\n\n%s\n\nThen approve Filezy. This window closes by itself.</string>
+    <string name="gh_copy_open">Copy code and open GitHub</string>
+    <string name="gh_token_title">Use a token</string>
+    <string name="gh_token_help">Paste a personal access token (classic token with the \"repo\" permission, or a fine-grained token with Contents: read and write).</string>
+    <string name="gh_token_hint">Token</string>
+    <string name="gh_repo_search">Search repositories</string>
+    <string name="gh_repo_private">private</string>
+    <string name="gh_repo_name_hint">Repository name</string>
+    <string name="gh_repo_private_check">Private repository</string>
+    <string name="gh_create">Create</string>
+    <string name="gh_loading">Loading...</string>
+    <string name="gh_signed_out_toast">Signed out</string>
+    <string name="gh_sign_in_failed">Sign-in failed: %s</string>
+    <string name="gh_error">GitHub error: %s</string>
+    <string name="gh_copied">Code copied</string>
+    <string name="gh_bg_hint">Pushing in the background. The notification has a Cancel button.</string>
+    <string name="gh_back_cancel">Cancelling...</string>
+
+    <!-- GitHub push: repository list, what to push, .gitignore, history -->
+    <string name="gh_refresh">Refresh</string>
+    <string name="gh_filter_all">All</string>
+    <string name="gh_filter_mine">Mine</string>
+    <string name="gh_repo_public">public</string>
+    <string name="gh_repo_fork">fork</string>
+    <string name="gh_repo_archived">archived</string>
+    <string name="gh_repo_archived_toast">Archived repositories are read-only on GitHub</string>
+    <string name="gh_repo_none">No repository matches</string>
+    <string name="gh_repo_count">%d repositories</string>
+    <string name="gh_repo_sort_recent">Sort: recent</string>
+    <string name="gh_repo_sort_name">Sort: A-Z</string>
+    <string name="gh_repo_last_folder">Last folder: %s</string>
+    <string name="gh_repo_desc_hint">Description (optional)</string>
+    <string name="gh_pick_folder_for">Choose the folder to push to %s</string>
+    <string name="gh_branches">Branches</string>
+    <string name="gh_new_branch">New branch</string>
+    <string name="gh_history">History</string>
+    <string name="gh_history_empty">No pushes yet</string>
+    <string name="gh_history_files">%1$d uploaded, %2$d deleted</string>
+    <string name="gh_history_clear">Clear</string>
+
+    <string name="gh_step_what">3. What to push</string>
+    <string name="gh_select_items">Choose files and folders</string>
+    <string name="gh_edit_rules">Ignore rules</string>
+    <string name="gh_use_gitignore">Follow the .gitignore files in the folder</string>
+    <string name="gh_skip_junk">Skip system junk (.DS_Store, Thumbs.db, thumbnails ...)</string>
+    <string name="gh_rules_none">No own rules</string>
+    <string name="gh_rules_count">%d own rule(s)</string>
+    <string name="gh_rules_gitignore_found">.gitignore found in the folder</string>
+    <string name="gh_rules_gitignore_missing">no .gitignore in the folder</string>
+    <string name="gh_summary_ignored">Left out by the rules (see list):  %d</string>
+    <string name="gh_warn_sensitive">WARNING: %d file(s) look like passwords or keys:</string>
+    <string name="gh_warn_big">%d file(s) are over 50 MB. GitHub allows up to 100 MB per file and warns above 50 MB.</string>
+    <string name="gh_list_secret">(looks like a secret)</string>
+    <string name="gh_exclude_sensitive">Leave these files out and check again</string>
+    <string name="gh_excluded_toast">Added to your ignore rules</string>
+
+    <string name="gh_pick_title">Choose what to push</string>
+    <string name="gh_pick_hint">Checked = pushed, unchecked = left out. Tap the arrow to look inside a folder.</string>
+    <string name="gh_pick_up">Up</string>
+    <string name="gh_pick_all">All</string>
+    <string name="gh_pick_none">None</string>
+    <string name="gh_pick_folder_items">folder, %d items</string>
+    <string name="gh_pick_include_first">Check this folder first to look inside it</string>
+    <string name="gh_pick_ignored">left out by:  %1$s  (%2$s)</string>
+
+    <string name="gh_rules_title">Ignore rules</string>
+    <string name="gh_rules_help">One rule per line, same as a .gitignore file.\n*.log = every .log file\nbuild/ = every folder named build\n/notes.txt = only this file at the top\n!keep.txt = push it anyway\n# = comment</string>
+    <string name="gh_rules_hint">*.log\nbuild/\n/secret.txt</string>
+    <string name="gh_rules_presets">Add a ready-made list</string>
+    <string name="gh_rules_save_file">Save as .gitignore</string>
+    <string name="gh_rules_empty">Write some rules first</string>
+    <string name="gh_rules_nothing_new">The .gitignore in the folder already has these rules</string>
+    <string name="gh_rules_saved">Added %d line(s) to the .gitignore in the folder. It is pushed with the folder.</string>
+    <string name="gh_rules_saved_off">Added %d line(s) to the .gitignore. Turn on \"Follow the .gitignore files\" so it is used.</string>
+    <string name="gh_rules_error">Could not write the .gitignore: %s</string>
+
+    <!-- GitHub push: projects -->
+    <string name="gh_project">Project</string>
+    <string name="gh_projects">Projects</string>
+    <string name="gh_projects_hint">A project remembers a folder on your phone and its GitHub repository. Tap one to push.</string>
+    <string name="gh_projects_empty">No projects yet. Tap \"New project\", or choose a folder and a repository below and tap Save.</string>
+    <string name="gh_project_none">No project (free choice)</string>
+    <string name="gh_project_save">Save</string>
+    <string name="gh_project_new">New project</string>
+    <string name="gh_project_rename">Rename</string>
+    <string name="gh_project_delete">Delete</string>
+    <string name="gh_project_delete_ask">Delete this project from the list? The folder and the repository are not touched.</string>
+    <string name="gh_project_name_title">Project name</string>
+    <string name="gh_project_name_hint">for example: apk build</string>
+    <string name="gh_project_saved">Saved project: %s</string>
+    <string name="gh_project_default_branch">default branch</string>
+    <string name="gh_project_step_folder">Choose the folder of this project</string>
+    <string name="gh_project_step_repo">Now choose its repository</string>
+    <string name="gh_folder_banner">Folder: %s</string>
+    <string name="gh_push_without_saving">Push this folder once (without a project)</string>
+    <string name="gh_not_signed_in_hint">Not signed in to GitHub yet. You sign in when you open a project or tap New project.</string>
+    <string name="gh_project_folder_missing">The folder of this project does not exist any more:\n%s</string>
+
+
+
+    <!-- Google Drive backup -->
+    <string name="drv_title">Google Drive backup</string>
+    <string name="drv_account">Google account</string>
+    <string name="drv_not_signed">No Google account added</string>
+    <string name="drv_signed_as">Signed in as %s</string>
+    <string name="drv_signed_unknown">Signed in</string>
+    <string name="drv_add_account">Add Google account</string>
+    <string name="drv_switch_account">Switch account</string>
+    <string name="drv_sign_out">Sign out</string>
+    <string name="drv_sign_out_confirm">Sign out of Google? Automatic backups stop. Backups that are already on Google Drive stay there.</string>
+    <string name="drv_signed_out">Signed out</string>
+    <string name="drv_signin_done">Google account added</string>
+    <string name="drv_signin_failed">Sign-in failed: %s</string>
+    <string name="drv_signin_cancelled">Sign-in was cancelled</string>
+    <string name="drv_signin_stale">This sign-in was not started from here or is too old. Press Add Google account again.</string>
+    <string name="drv_no_browser">No web browser found to sign in</string>
+    <string name="drv_folders">Folders to back up</string>
+    <string name="drv_folders_hint">Everything inside a chosen folder, subfolders too, is backed up as one ZIP on Google Drive.</string>
+    <string name="drv_add_folder">Add folder</string>
+    <string name="drv_folder_pick_root">Choose a folder, not the whole storage</string>
+    <string name="drv_folder_dup">This folder is already in the list</string>
+    <string name="drv_folder_inside">This folder is already inside %s</string>
+    <string name="drv_folder_contains">This folder contains %s, which is already in the list. Remove that one first.</string>
+    <string name="drv_folder_back_now">Back up this folder now</string>
+    <string name="drv_folder_remove">Remove from backup</string>
+    <string name="drv_folder_missing">folder not found</string>
+    <string name="drv_auto">Automatic backup</string>
+    <string name="drv_interval">Backup interval</string>
+    <string name="drv_wifi_only">Wi-Fi only</string>
+    <string name="drv_wifi_only_sub">Do not use mobile data for backups</string>
+    <string name="drv_charging">Only while charging</string>
+    <string name="drv_charging_sub">Wait until the phone is plugged in</string>
+    <string name="drv_keep">Backups to keep</string>
+    <string name="drv_skip_unchanged">Skip when nothing changed</string>
+    <string name="drv_skip_unchanged_sub">No new backup when the folder is exactly as in the last one</string>
+    <string name="drv_notify">Notify when finished</string>
+    <string name="drv_notify_sub">Failures are always shown</string>
+    <string name="drv_auto_needs">Automatic backup starts when a Google account and a folder are set.</string>
+    <string name="drv_next">Next automatic backup: %1$s</string>
+    <string name="drv_battery">Allow running in background</string>
+    <string name="drv_battery_sub">Battery saving can stop hourly backups. Tap to let Filezy run freely.</string>
+    <string name="drv_backup_now">Back up now</string>
+    <string name="drv_backup_running">Backing up to Google Drive</string>
+    <string name="drv_restore_running">Restoring from Google Drive</string>
+    <string name="drv_checking">Checking Google Drive</string>
+    <string name="drv_keep_open">You can leave this screen: it keeps going in the background.</string>
+    <string name="drv_last">Last backup: %1$s\n%2$s</string>
+    <string name="drv_never">No backup yet</string>
+    <string name="drv_list">Backups on Google Drive</string>
+    <string name="drv_refresh">Refresh</string>
+    <string name="drv_list_empty">No backups yet</string>
+    <string name="drv_list_signin">Add a Google account to see your backups</string>
+    <string name="drv_loading">Loading...</string>
+    <string name="drv_restore">Restore...</string>
+    <string name="drv_delete">Delete from Google Drive</string>
+    <string name="drv_restore_orig">Original folder\n%s</string>
+    <string name="drv_restore_other">Choose another folder...</string>
+    <string name="drv_restore_replace">Replace files that already exist</string>
+    <string name="drv_restore_keep">Keep existing files, add only the missing ones</string>
+    <string name="drv_restore_btn">Restore</string>
+    <string name="drv_restore_to">Restore to %s</string>
+    <string name="drv_restore_space">Not enough free space: the backup needs %1$s, the phone has %2$s.</string>
+    <string name="drv_delete_confirm">Delete %s from Google Drive? This cannot be undone.</string>
+    <string name="drv_deleted">Deleted</string>
+    <string name="drv_busy">A backup or restore is already running</string>
+    <string name="drv_sum_done">%1$d backed up (%2$s)</string>
+    <string name="drv_sum_same">%d unchanged, skipped</string>
+    <string name="drv_sum_empty">%d empty, skipped</string>
+    <string name="drv_sum_nothing">Nothing to back up</string>
+    <string name="drv_restored">Restored %1$d files (%2$s) to %3$s</string>
+    <string name="drv_restored_skipped">%d existing files kept</string>
+    <string name="drv_notif_done">Backup finished</string>
+    <string name="drv_notif_restored">Restore finished</string>
+    <string name="drv_notif_signin">Google sign-in needed</string>
+    <string name="drv_sign_in_first">Add a Google account first</string>
+    <string name="drv_no_folders">Choose at least one folder first</string>
+    <string name="drv_result_title">Google Drive backup</string>
+    <string name="drv_error">Google Drive error: %s</string>
+    <string name="drv_client_title">Google setup</string>
+    <string name="drv_client_menu">Google setup (Client ID)</string>
+    <string name="drv_client_help">One time setup, about 5 minutes. Google needs your own app registration (free):\n\n1. On console.cloud.google.com create a project.\n2. APIs and Services > Library: enable \"Google Drive API\".\n3. OAuth consent screen: type External, add your Google address as a test user, then press \"Publish app\" (otherwise the sign-in stops working after 7 days).\n4. Credentials > Create credentials > OAuth client ID > Application type Android. Use the package name and SHA-1 shown below. In its Advanced settings turn on \"Enable custom URI scheme\".\n5. Paste the Client ID (it ends with .apps.googleusercontent.com) here.</string>
+    <string name="drv_client_ids">Package name: %1$s\nSHA-1: %2$s</string>
+    <string name="drv_client_hint">Client ID</string>
+    <string name="drv_continue">Continue</string>
+
+    <!-- Git clone -->
+    <string name="git_clone">Git clone</string>
+    <string name="git_clone_title">Clone a Git repository</string>
+    <string name="git_clone_url_hint">https://example.com/gg.git</string>
+    <string name="git_clone_name_hint">Folder name (empty = repository name)</string>
+    <string name="git_clone_btn">Clone</string>
+    <string name="git_clone_into">Goes into: %s</string>
+    <string name="git_cloning">Cloning %s</string>
+    <string name="git_cloned">Cloned: branch %1$s, commit %2$s, %3$d files</string>
+    <string name="git_cloned_empty">Cloned an empty repository (no files yet)</string>
+    <string name="git_bad_url">Enter a repository address, for example https://github.com/user/repo.git</string>
+    <string name="git_bad_name">The folder name cannot be empty or contain slashes</string>
+    <string name="git_not_writable">This folder cannot be written to</string>
+    <string name="git_auth_title">Sign in needed</string>
+    <string name="git_auth_msg">This repository asks for a login. For GitHub / GitLab use your user name and a personal access token (not the account password). With only a token, leave the user name empty.</string>
+    <string name="git_auth_user">User name (optional)</string>
+    <string name="git_auth_pass">Token or password</string>
+    <string name="git_connecting">Connecting...</string>
+    <string name="git_checkout">Writing files...</string>
+    <string name="git_ssh_unsupported">ssh:// and git@ addresses are not supported. Use the https:// address of the repository.</string>
+    <string name="git_dest_exists">Destination path \'%s\' already exists and is not an empty folder.</string>
+    <string name="git_dest_cannot">Cannot create the folder %s</string>
+    <string name="git_no_branch">The branch %s was not received from the server</string>
+
+    <!-- Tools menu / sheet -->
+    <string name="tool_web">Local HTTP server</string>
+    <string name="tool_automation">Automation rules</string>
+    <string name="share_wifi_direct">Share via Wi-Fi Direct</string>
+    <string name="share_folder_zip_failed">Could not pack the folder to share it</string>
+    <string name="share_packing">Packing %s</string>
+    <string name="apk_lookup">APK LookUp</string>
+    <string name="host_website">Host as website</string>
+    <string name="decoded_xml_note">Decoded from the compiled XML inside the APK (read only copy)</string>
+
+    <!-- DEX viewer -->
+    <string name="dex_search_hint">Search classes</string>
+    <string name="dex_summary">DEX version %1$s, %2$s\n%3$d classes, %4$d methods, %5$d fields\n%6$d strings, %7$d types, %8$d prototypes</string>
+
+    <!-- Local web server -->
+    <string name="web_title">Local HTTP server</string>
+    <string name="web_channel">Local web server</string>
+    <string name="web_notif_title">Serving %s</string>
+    <string name="web_running">Server is running</string>
+    <string name="web_stopped">Server is stopped</string>
+    <string name="web_folder">Folder</string>
+    <string name="web_pick_folder">Tap to choose the folder</string>
+    <string name="web_port">Port</string>
+    <string name="web_port_hint">Use a number from 1024 to 65535 (default 8080).</string>
+    <string name="web_port_bad">Port must be between 1024 and 65535</string>
+    <string name="web_port_busy">Port %d is already used. Choose another port.</string>
+    <string name="web_lan">Open to other devices on this Wi-Fi</string>
+    <string name="web_lan_sub">Needed to use it from a PC. Off = only this phone.</string>
+    <string name="web_password">Password</string>
+    <string name="web_password_none">No password</string>
+    <string name="web_password_set">Password is set (any user name)</string>
+    <string name="web_password_hint">Anyone on the same Wi-Fi who knows the address can see the folder. A password asks for it in the browser. Leave empty for none.</string>
+    <string name="web_start">Start server</string>
+    <string name="web_stop">Stop server</string>
+    <string name="web_addresses">Addresses</string>
+    <string name="web_tap_copy">Tap to copy, hold for more</string>
+    <string name="web_copied">Address copied</string>
+    <string name="web_no_network">No Wi-Fi address found. Connect to Wi-Fi or turn on the hotspot.</string>
+    <string name="web_open_in_filezy">Open website in Filezy</string>
+    <string name="web_open_browser">Open in browser</string>
+    <string name="web_server_screen">Server settings</string>
+    <string name="web_not_running">The server is not running</string>
+    <string name="web_hint_pc">On the PC open the address in a browser. PC and phone must be on the same Wi-Fi. A folder with index.html shows as a website, other folders show a file list.</string>
+    <string name="web_warn_open">The server has no password: everyone on this Wi-Fi can open the folder. Set a password if the network is not yours.</string>
+    <string name="web_intro">Share one folder over HTTP. Open it from a PC browser, or host a website folder (index.html, .js, .css) and view it right here in Filezy. Only the chosen folder can be reached.</string>
+
+    <!-- Automation -->
+    <string name="auto_title">Automation rules</string>
+    <string name="auto_intro">A rule works on one folder: files of a kind (and older than N days) are deleted, moved or copied. Rules run by themselves on the schedule below. Hidden files are never touched.</string>
+    <string name="auto_schedule">Run automatically</string>
+    <string name="auto_never_run">Has not run yet</string>
+    <string name="auto_run_all">Run all rules now</string>
+    <string name="auto_run">Run</string>
+    <string name="auto_running">Running...</string>
+    <string name="auto_scanning">Looking at the files...</string>
+    <string name="auto_rules">Rules</string>
+    <string name="auto_no_rules">No rules yet. Tap \"Add rule\", for example: delete downloads older than 30 days.</string>
+    <string name="auto_add">Add rule</string>
+    <string name="auto_edit">Edit</string>
+    <string name="auto_delete_rule">Remove rule</string>
+    <string name="auto_unnamed">Rule</string>
+    <string name="auto_none_active">No rule is switched on</string>
+    <string name="auto_run_all_confirm">Run the %d active rules now?</string>
+    <string name="auto_run_all_confirm_delete">Run the %d active rules now? Rules that delete remove files for good.</string>
+    <string name="auto_run_one">Run this rule now?</string>
+    <string name="auto_run_one_delete">Run this rule now? The matching files are deleted for good.</string>
+    <string name="auto_run_this">Run this rule now</string>
+    <string name="auto_preview">Preview</string>
+    <string name="auto_preview_none">No file matches right now.</string>
+    <string name="auto_preview_text">%1$d files (%2$s) match right now. The rule would %3$s them:\n\n%4$s</string>
+    <string name="auto_keep_on">Keep it on</string>
+    <string name="auto_turn_off">Turn it off</string>
+    <string name="auto_name">Name of the rule</string>
+    <string name="auto_folder">Folder to work in</string>
+    <string name="auto_subfolders">Include folders inside</string>
+    <string name="auto_files">Which files</string>
+    <string name="auto_ext_hint">Extensions, for example: tmp, log, bak</string>
+    <string name="auto_contains_hint">Name contains (optional)</string>
+    <string name="auto_conditions">Only when</string>
+    <string name="auto_days_hint">Older than ... days (empty = any age)</string>
+    <string name="auto_size_hint">Bigger than ... MB (empty = any size)</string>
+    <string name="auto_then">Then</string>
+    <string name="auto_pick_dest">Choose the destination folder</string>
+    <string name="auto_dest_same">The destination must be a different folder</string>
+    <string name="auto_older_than">older than %d days</string>
+    <string name="auto_kind_any">All files</string>
+    <string name="auto_kind_images">Photos / images</string>
+    <string name="auto_kind_videos">Videos</string>
+    <string name="auto_kind_audio">Audio</string>
+    <string name="auto_kind_docs">Documents</string>
+    <string name="auto_kind_archives">Archives</string>
+    <string name="auto_kind_apk">APK files</string>
+    <string name="auto_kind_screenshots">Screenshots</string>
+    <string name="auto_kind_ext">These extensions</string>
+    <string name="auto_act_delete">Delete</string>
+    <string name="auto_act_move">Move to a folder</string>
+    <string name="auto_act_copy">Copy to a folder</string>
+    <string name="auto_preset_downloads">Delete downloads older than 30 days</string>
+    <string name="auto_preset_screenshots">Move screenshots to a folder</string>
+    <string name="auto_preset_photos">Move photos to a folder</string>
+    <string name="auto_preset_videos">Move videos to a folder</string>
+    <string name="auto_preset_custom">Custom rule</string>
+    <string name="auto_err_root">This folder is too wide. Choose a folder inside the storage, not the storage itself.</string>
+    <string name="auto_err_android">The Android folder (app data) is not allowed.</string>
+    <string name="auto_err_missing">The folder does not exist.</string>
+    <string name="auto_err_other">This rule cannot run.</string>
+    <string name="auto_run_summary">%1$d files handled (%2$s), %3$d failed</string>
+    <string name="auto_rule_done">%1$d files (%2$s)</string>
+    <string name="auto_rule_done_failed">%1$d files (%2$s), %3$d failed</string>
+    <string name="auto_skipped">Skipped: %s</string>
+
+    <!-- Drive: back up when a folder changes -->
+    <string name="watch_turn_on">Back up automatically when it changes</string>
+    <string name="watch_turn_off">Stop automatic backup on change</string>
+    <string name="watch_row_on">Backs up when something in it changes</string>
+    <string name="watch_channel">Folder watching</string>
+    <string name="watch_notif_title">Watching folders for backup</string>
+    <string name="watch_notif_text">%d folder(s): a change starts a Drive backup</string>
+    <string name="watch_explain">When a file or folder inside is added, changed, moved or deleted, this folder is backed up to Google Drive about 90 seconds after the changes stop. While the small \"watching\" notification is shown it reacts at once; otherwise Filezy checks about every 15 minutes. Wi-Fi only / charging settings of the normal backup apply.</string>
+
+    <!-- SD card / USB -->
+    <string name="vol_usb">USB drive</string>
+    <string name="vol_readonly">read-only</string>
+    <string name="vol_connected">%s connected</string>
+    <string name="vol_removed">%s was removed</string>
+    <string name="vol_open">Open</string>
+    <string name="eject">Safe eject</string>
+    <string name="eject_confirm">Safely remove %s? Filezy will finish all writing first.</string>
+    <string name="eject_busy">Filezy is still working on files. Wait until the tasks are done or cancel them, then eject.</string>
+    <string name="eject_flushing">Saving everything to %s...</string>
+    <string name="eject_done_root">%s was unmounted. You can unplug it now.</string>
+    <string name="eject_system">Everything is saved and closed. Android only lets the system unmount a drive: tap the eject button next to %s in the screen that opens, then unplug it.</string>
+    <string name="eject_open_settings">Open storage settings</string>
+    <string name="eject_failed">Could not finish writing to the drive</string>
+
+    <!-- Password recovery (ZIP) -->
+    <string name="pwd_recovery_action">Recover password...</string>
+    <string name="pwd_recovery_title">Password Recovery</string>
+    <string name="pwd_mode_brute">Brute-force</string>
+    <string name="pwd_mode_dict">Wordlist</string>
+    <string name="pwd_charset_label">Try passwords made of</string>
+    <string name="pwd_charset_numbers">Numbers (0-9)</string>
+    <string name="pwd_charset_lower">Lowercase letters (a-z)</string>
+    <string name="pwd_charset_upper">Uppercase letters (A-Z)</string>
+    <string name="pwd_charset_symbols">Symbols (!@#$%^&amp;…)</string>
+    <string name="pwd_min_length">Min length</string>
+    <string name="pwd_max_length">Max length</string>
+    <string name="pwd_hint_label">Know part of the password? Fill in any character you remember by position (optional)</string>
+    <string name="pwd_combinations">%1$s combinations</string>
+    <string name="pwd_combinations_warning">This range is huge and may never finish on a phone — a shorter length or fewer characters will be faster.</string>
+    <string name="pwd_dict_label">Try every password in a wordlist file (one per line)</string>
+    <string name="pwd_pick_wordlist">Choose wordlist…</string>
+    <string name="pwd_no_wordlist">No wordlist chosen yet</string>
+    <string name="pwd_loading_wordlist">Reading the wordlist…</string>
+    <string name="pwd_wordlist_chosen">%1$s — %2$d passwords</string>
+    <string name="pwd_wordlist_error">Could not read that file as a wordlist</string>
+    <string name="pwd_start">Start</string>
+    <string name="pwd_pause">Pause</string>
+    <string name="pwd_resume">Resume</string>
+    <string name="pwd_stop">Stop</string>
+    <string name="pwd_status_running">Trying passwords…</string>
+    <string name="pwd_status_paused">Paused</string>
+    <string name="pwd_stats">Tried %1$s of %2$s\nSpeed: %3$s/s · Elapsed: %4$s · ETA: %5$s</string>
+    <string name="pwd_last_tried">Last tried: %1$s</string>
+    <string name="pwd_eta_unknown">unknown</string>
+    <string name="pwd_confirm_stop">Stop trying passwords? The progress made so far will be lost.</string>
+    <string name="pwd_found_title">Password found</string>
+    <string name="pwd_found_message">The password is:\n\n%1$s</string>
+    <string name="pwd_tried_summary">Tried %1$s passwords in %2$s.</string>
+    <string name="pwd_copy">Copy</string>
+    <string name="pwd_copied">Password copied</string>
+    <string name="pwd_extract_now">Extract now</string>
+    <string name="pwd_not_found_title">Not found</string>
+    <string name="pwd_not_found_message">No password matched in the range you chose (%1$s tried in %2$s).</string>
+    <string name="pwd_select_charset">Choose at least one character set, or fill in a hint for every character position</string>
+    <string name="pwd_bad_length">Min length must be 1 or more, and not greater than max length</string>
+    <string name="pwd_bad_archive">Could not test this archive</string>
+    <string name="pwd_no_entries">This archive has no files inside to test a password against</string>
+    <string name="pwd_extract_failed">Extraction failed</string>
+    <string name="close">Close</string>
+
+    <!-- Damaged archives -->
+    <string name="rec_action">Repair / extract damaged...</string>
+    <string name="rec_title">Damaged archive</string>
+    <string name="rec_offer">This archive could not be read completely (%s). Try to recover what is readable?</string>
+    <string name="rec_extract">Extract what can be read</string>
+    <string name="rec_repair">Repair: save a fixed ZIP</string>
+    <string name="rec_keep_damaged">Keep cut-short files too</string>
+    <string name="rec_choose">Choose how to recover %s</string>
+    <string name="rec_extracting">Recovering %s</string>
+    <string name="rec_repairing">Repairing %s</string>
+    <string name="rec_result">%1$d files complete, %2$d damaged or cut short, %3$d could not be read.\n\nSaved: %4$s</string>
+    <string name="rec_damaged_list">\n\nDamaged:\n%s</string>
+    <string name="rec_note">\n\n%s</string>
+    <string name="rec_nothing">Nothing could be recovered from this file.</string>
+
+    <string name="browse_needs_root">This folder needs root access</string>
+
+    <!-- APK manager: backup / restore -->
+    <string name="apk_tab_backup">Backup</string>
+    <string name="apk_tab_restore">Restore</string>
+    <string name="apk_backup_data">Backup with app data (Root)</string>
+    <string name="apk_restore">Restore</string>
+    <string name="apk_restore_data">Restore with app data (Root)</string>
+    <string name="apk_restore_only">Restore APK only</string>
+    <string name="apk_install_apk">Install</string>
+    <string name="apk_root_needed">Root access is needed. Allow Filezy in your root manager (su) and try again.</string>
+    <string name="apk_no_backups">No backups in %s</string>
+    <string name="apk_backup_count">%1$d backups  |  %2$s</string>
+    <string name="apk_kind_apk">APK</string>
+    <string name="apk_kind_bundle">APK bundle</string>
+    <string name="apk_kind_data">APK + app data</string>
+    <string name="apk_kind_broken">damaged</string>
+    <string name="apk_confirm_restore">Restore the app data of %s? The current data of this app will be replaced by the backup.</string>
+    <string name="apk_confirm_delete">Delete this backup?\n%s</string>
+    <string name="apk_deleted">Backup deleted</string>
+    <string name="apk_backed_up_data">Backed up with app data:\n%s</string>
+    <string name="apk_restored">%s restored with app data</string>
+    <string name="apk_backup_failed">Backup failed: %s</string>
+    <string name="apk_restore_failed">Restore failed: %s</string>
+    <string name="apk_step_root">Checking root access...</string>
+    <string name="apk_step_stop">Stopping the app...</string>
+    <string name="apk_step_data">Saving app data...</string>
+    <string name="apk_step_verify">Checking the data archive...</string>
+    <string name="apk_step_pack">Packing the backup...</string>
+    <string name="apk_step_unpack">Unpacking the backup...</string>
+    <string name="apk_step_install">Installing the app...</string>
+    <string name="apk_step_restore_data">Restoring app data...</string>
+    <string name="apk_no_data_dir">%s has no data folder</string>
+    <string name="apk_tar_failed">Could not read the app data: %s</string>
+    <string name="apk_restore_self">Filezy cannot restore its own data while it is running</string>
+    <string name="apk_no_data_in_backup">This backup has no app data</string>
+    <string name="apk_backup_damaged">This backup file is damaged</string>
+    <string name="apk_install_skipped">The app could not be installed, so the version on the phone was kept (%s)</string>
+    <string name="apk_not_installed">The app is not installed</string>
+    <string name="apk_restore_step_failed">Step failed: %s</string>
+    <string name="apk_working">Working...</string>
+
+    <!-- APK manager: what to back up -->
+    <string name="part_apk">APK (app + splits)</string>
+    <string name="part_user">App data (user)</string>
+    <string name="part_user_de">Device-protected data (user_de)</string>
+    <string name="part_data">Android/data</string>
+    <string name="part_obb">Android/obb</string>
+    <string name="part_media">Android/media</string>
+    <string name="part_perms">Permissions</string>
+    <string name="part_ssaid">SSAID (device id, experimental)</string>
+    <string name="apk_start_backup">Backup</string>
+    <string name="apk_nothing_selected">Nothing is selected</string>
+    <string name="apk_nothing_saved">Nothing could be saved</string>
+    <string name="apk_step_apk">Saving APK...</string>
+    <string name="apk_step_perms">Permissions...</string>
+    <string name="apk_step_ssaid">SSAID...</string>
+    <string name="apk_step_saving">Saving %s...</string>
+    <string name="apk_step_restoring">Restoring %s...</string>
+    <string name="apk_step_verify_part">Checking %s...</string>
+    <string name="apk_note_no_perms">No runtime permissions could be read.</string>
+    <string name="apk_note_no_ssaid">The SSAID of this app could not be read, it was not saved.</string>
+    <string name="apk_note_ssaid_reboot">SSAID written. Restart the phone so Android uses it.</string>
+    <string name="apk_note_ssaid_failed">SSAID could not be restored: %s</string>
+    <string name="apk_ssaid_unreadable">settings_ssaid.xml could not be read</string>
+
+    <!-- APK manager: checks before a backup -->
+    <string name="apk_step_check">Checking the app...</string>
+    <string name="apk_check_title">Before backing up</string>
+    <string name="apk_issue_empty">%s: empty, there is no file to save (it will be skipped)</string>
+    <string name="apk_issue_missing">%1$s: folder not found: %2$s (it will be skipped)</string>
+    <string name="apk_issue_perms">Permissions: none could be read (they will not be saved)</string>
+    <string name="apk_issue_ssaid">SSAID: not found for this app (it will not be saved)</string>
+    <string name="apk_issue_space">Free space may not be enough: up to %1$s is needed, %2$s is free</string>
+    <string name="apk_continue_q">Continue the backup anyway?</string>
+    <string name="apk_continue">Continue</string>
+    <string name="apk_nothing_to_save">Nothing is left to back up.</string>
+    <string name="apk_part_failed">%1$s: %2$s (exit %3$d)</string>
+    <string name="part_error">%1$s: %2$s</string>
+
+    <string name="apk_step_sizes">Reading sizes...</string>
+    <string name="apk_not_found">not found</string>
+    <string name="apk_total_size">Selected: %s</string>
+    <string name="apk_saved_parts">Saved:</string>
+    <string name="apk_restored_parts">Restored:</string>
+    <string name="apk_issue_no_user">App data (user) is not selected: the login and settings of most apps are saved there, so the app will ask to log in again after a restore</string>
+    <string name="apk_hint_namespace">Root can not see this folder. In your root manager (Magisk / KernelSU) give Filezy root and turn on the global mount namespace for it, then try again.</string>
+
+    <!-- ZArchiver interface style -->
+    <string name="zar_search_hint">Search</string>
+    <string name="zar_view">View</string>
+    <string name="zar_sort">Sort</string>
+    <string name="zar_detailed">Detailed</string>
+    <string name="zar_compact">Compact</string>
+    <string name="zar_grid">Grid</string>
+    <string name="zar_hidden">Hidden</string>
+    <string name="zar_name">Name</string>
+    <string name="zar_size">Size</string>
+    <string name="zar_date">Date</string>
+    <string name="zar_type">Type</string>
+    <string name="zar_desc">Desc</string>
+    <string name="zar_multi_select">Multi-select</string>
+    <string name="zar_create">Create</string>
+    <string name="zar_exit">Exit</string>
+    <string name="zar_chip_apk">APK</string>
+    <string name="zar_chip_archive">Archive</string>
+    <string name="zar_chip_audio">Audio</string>
+    <string name="zar_chip_document">Document</string>
+    <string name="zar_chip_image">Image</string>
+    <string name="zar_chip_video">Video</string>
+    <string name="zar_view_item">View</string>
+    <string name="zar_extract_to">Extract to ./&lt;Archive name&gt;/</string>
+    <string name="zar_extract_dots">Extract…</string>
+    <string name="zar_test">Test</string>
+    <string name="zar_compress_zip">Compress to *.zip</string>
+    <string name="zar_compress_7z">Compress to *.7z</string>
+    <string name="zar_compress_dots">Compress…</string>
+    <string name="zar_testing">Testing archive</string>
+    <string name="zar_test_ok">No errors found</string>
+
+    <!-- NBT / level.dat editor -->
+    <string name="nbt_common">Common settings</string>
+    <string name="nbt_search_hint">Search tag name or value</string>
+    <string name="nbt_edit_value">Edit value</string>
+    <string name="nbt_add">Add tag</string>
+    <string name="nbt_name">Name</string>
+    <string name="nbt_value">Value</string>
+    <string name="nbt_duplicate">Duplicate</string>
+    <string name="nbt_expand_all">Expand all</string>
+    <string name="nbt_collapse_all">Collapse all</string>
+    <string name="nbt_invalid_file">Not a valid NBT file</string>
+    <string name="nbt_invalid_value">Invalid value</string>
+    <string name="nbt_name_exists">A tag with this name already exists</string>
+    <string name="nbt_delete_confirm">Delete this tag?</string>
+    <string name="nbt_items">items</string>
+    <string name="nbt_open_editor">Edit NBT</string>
+</resources>

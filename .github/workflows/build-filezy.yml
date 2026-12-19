@@ -1,0 +1,74 @@
+# Build Filezy
+# Builds the APK and keeps it as a downloadable artifact (Actions run > Artifacts).
+#   - every push to main/master -> debug APK
+#   - run manually              -> choose debug, release or both
+# For a public GitHub Release use "Make Release" instead.
+name: Build Filezy
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Which APK to build"
+        type: choice
+        options: [ debug, release, both ]
+        default: debug
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-filezy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # empty on push -> debug
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-filezy
+
+      - name: Build debug APK
+        if: env.BUILD_TYPE != 'release'
+        run: gradle assembleDebug --stacktrace
+
+      - name: Build release APK
+        if: env.BUILD_TYPE != 'debug'
+        run: gradle assembleRelease --stacktrace
+
+      - name: Collect APKs
+        run: |
+          set -eu
+          mkdir -p dist
+          [ "$BUILD_TYPE" = release ] || cp app/build/outputs/apk/debug/app-debug.apk "dist/Filezy-${FILEZY_VERSION_NAME}-debug.apk"
+          [ "$BUILD_TYPE" = debug ]   || cp app/build/outputs/apk/release/app-release.apk "dist/Filezy-${FILEZY_VERSION_NAME}-release.apk"
+          {
+            echo "### Filezy ${FILEZY_VERSION_NAME} (versionCode ${FILEZY_VERSION_CODE})"
+            ls -lh dist | tail -n +2 | awk '{print "- `" $9 "` (" $5 ")"}'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload debug APK
+        if: env.BUILD_TYPE != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Filezy-debug-apk
+          path: dist/*-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload release APK
+        if: env.BUILD_TYPE != 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Filezy-release-apk
+          path: dist/*-release.apk
+          if-no-files-found: error
+          retention-days: 30

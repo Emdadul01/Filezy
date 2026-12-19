@@ -1,0 +1,47 @@
+# ---------- Build output (CI builds these, never push them) ----------
+build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+output-metadata.json
+
+# ---------- Local machine settings ----------
+local.properties
+build.sh
+*.iml
+.idea/
+.vscode/
+.fleet/
+
+# ---------- Secrets: never push ----------
+# (app/filezy-debug.keystore is NOT listed here on purpose: the build needs it, see CHANGES v0.22)
+keystore.properties
+*.jks
+*.p12
+*.pfx
+*.pem
+*release*.keystore
+google-services.json
+.env
+.env.*
+
+# ---------- Junk ----------
+*.log
+*.bak
+*.tmp
+*.swp
+*~
+*.hprof
+.DS_Store
+Thumbs.db
+desktop.ini
+.trashed-*
+.Trash-*
+.thumbnails/

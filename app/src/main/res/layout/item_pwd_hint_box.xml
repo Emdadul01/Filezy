@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One password-position hint box: a small ordinal label ("1st", "2nd", ...) over a single-
+     character field. Plain framework views only (no Material TextInputLayout) since this is
+     inflated fresh for every position, every time max length changes — plain EditText has no
+     special theme requirements, so it can't be the thing that crashes this screen. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/pwdHintBoxLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="11sp" />
+
+    <EditText
+        android:id="@+id/pwdHintBoxEdit"
+        android:layout_width="44dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:background="@drawable/bg_pwd_hint_box"
+        android:gravity="center"
+        android:imeOptions="actionNext"
+        android:inputType="textVisiblePassword|textNoSuggestions"
+        android:maxLength="1"
+        android:maxLines="1"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="16sp" />
+</LinearLayout>

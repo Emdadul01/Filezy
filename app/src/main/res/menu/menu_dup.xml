@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_dup_options"
+        android:title="@string/dup_options"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_keep_oldest"
+        android:title="@string/dup_keep_oldest"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_keep_newest"
+        android:title="@string/dup_keep_newest"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_keep_largest"
+        android:title="@string/dup_keep_largest"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_clear_sel"
+        android:title="@string/dup_clear_selection"
+        app:showAsAction="never" />
+</menu>

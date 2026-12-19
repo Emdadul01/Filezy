@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Filezy" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#5545C8</item>
+        <item name="colorPrimaryVariant">#4435A8</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#5545C8</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#1B1C2B</item>
+        <item name="colorOnBackground">#1B1C2B</item>
+        <item name="android:colorBackground">#F2F3FA</item>
+        <item name="android:windowBackground">#F2F3FA</item>
+        <item name="toolbarBg">#F2F3FA</item>
+        <item name="android:statusBarColor">?attr/toolbarBg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="fzToolbarContent">#1B1C2B</item>
+        <item name="fzToolbarBackground">@drawable/bg_hdr_flat</item>
+        <item name="fzBarBackground">@drawable/bg_bar_calm</item>
+        <item name="fzPathBackground">@drawable/bg_path_none</item>
+        <item name="fzCrumbBackground">@drawable/bg_crumb_calm</item>
+        <item name="fzRowLayout">@layout/item_file_calm</item>
+        <item name="fzGridLayout">@layout/item_file_grid_calm</item>
+        <item name="fzCard">#FFFFFF</item>
+        <item name="fzTile">#ECE9FC</item>
+        <item name="fzSelected">#DDD8FA</item>
+        <item name="fzDivider">#E3E4EF</item>
+        <item name="zFolder">#FFA726</item>
+        <item name="zFolderDark">#EF6C00</item>
+        <item name="zFolderAccent">#859900</item>
+        <item name="folderFront">#FFC24D</item>
+        <item name="folderBack">#F2A12F</item>
+        <item name="android:listDivider">@drawable/divider_none</item>
+        <item name="actionBarSize">60dp</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Filezy.Small.Calm</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Filezy.Medium.Calm</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Filezy.Large.Calm</item>
+        <item name="floatingActionButtonStyle">@style/Widget.Filezy.Fab.Calm</item>
+    </style>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_zar_view"
+        android:icon="@drawable/za_l_view_list"
+        android:title="@string/zar_view"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_zar_more"
+        android:icon="@drawable/za_l_more_blk"
+        android:title="@string/more"
+        app:showAsAction="always" />
+</menu>

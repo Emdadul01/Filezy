@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_search"
+        android:icon="@drawable/ic_search"
+        android:title="@string/search"
+        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:showAsAction="ifRoom|collapseActionView" />
+    <item
+        android:id="@+id/action_new_folder"
+        android:title="@string/menu_new_folder"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_new_file"
+        android:title="@string/new_file"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_extract_all"
+        android:title="@string/extract_all"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_sort"
+        android:title="@string/sort_by"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_hidden"
+        android:checkable="true"
+        android:title="@string/show_hidden"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_refresh"
+        android:title="@string/refresh"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_tools"
+        android:title="@string/tools"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_settings"
+        android:title="@string/settings"
+        app:showAsAction="never" />
+</menu>

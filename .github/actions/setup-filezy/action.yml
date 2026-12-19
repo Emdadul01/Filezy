@@ -1,0 +1,78 @@
+# Shared setup used by all Filezy workflows (CI, Build, Release).
+# Installs Java 17 + Gradle 8.7 and works out the version to build.
+#
+# Version name : latest "(vX.Y)" heading in CHANGES.md, or the `version` input.
+# Version code : minutes since 1970, the same rule in every workflow, so a newer
+#                build (CI, Build Filezy or Make Release) always installs over an older one.
+#
+# Exports FILEZY_VERSION_NAME and FILEZY_VERSION_CODE; app/build.gradle.kts reads them.
+name: Setup Filezy build
+description: Java 17, Gradle 8.7 and the Filezy version number
+
+inputs:
+  version:
+    description: "Version to build (for example 0.23). Empty = latest version in CHANGES.md."
+    required: false
+    default: ""
+  require-version:
+    description: "Fail when no version can be found (used by Make Release)."
+    required: false
+    default: "false"
+
+outputs:
+  version-name:
+    description: "Version name, for example 0.23"
+    value: ${{ steps.version.outputs.name }}
+  version-code:
+    description: "Android versionCode"
+    value: ${{ steps.version.outputs.code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: 8.7
+
+    - name: Resolve version
+      id: version
+      shell: bash
+      env:
+        VERSION_INPUT: ${{ inputs.version }}
+        REQUIRE_VERSION: ${{ inputs.require-version }}
+      run: |
+        set -eu
+        name="${VERSION_INPUT#v}"
+        if [ -z "$name" ]; then
+          # newest heading like "# Changes (v0.23)" is the latest version
+          name="$(awk 'match($0, /^# .*\(v[0-9][0-9A-Za-z._-]*\)/) {
+                         s = $0; sub(/^.*\(v/, "", s); sub(/\).*$/, "", s); print s; exit
+                       }' CHANGES.md 2>/dev/null || true)"
+        fi
+        if [ -z "$name" ]; then
+          if [ "$REQUIRE_VERSION" = "true" ]; then
+            echo "::error::No version found. Add a heading like '# Changes (v0.24)' at the top of CHANGES.md, or pass the version input."
+            exit 1
+          fi
+          echo "::warning::No version found in CHANGES.md, using 0.0"
+          name="0.0"
+        fi
+        if ! printf '%s' "$name" | grep -Eq '^[0-9]+(\.[0-9]+)*([.-][0-9A-Za-z.]+)?$'; then
+          echo "::error::'$name' is not a valid version (use something like 0.24 or 1.0.2)"
+          exit 1
+        fi
+        code="$(( $(date -u +%s) / 60 ))"
+        {
+          echo "FILEZY_VERSION_NAME=$name"
+          echo "FILEZY_VERSION_CODE=$code"
+        } >> "$GITHUB_ENV"
+        {
+          echo "name=$name"
+          echo "code=$code"
+        } >> "$GITHUB_OUTPUT"
+        echo "Filezy version $name (versionCode $code)"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android auto backup: the sign-in blobs and unfinished-upload state of the Drive / GitHub features must not be copied to another phone. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="filezy_drive.xml" />
+    <exclude domain="sharedpref" path="filezy_drive_state.xml" />
+    <exclude domain="sharedpref" path="filezy_github.xml" />
+    <exclude domain="sharedpref" path="filezy_github_data.xml" />
+    <exclude domain="external" path="." />
+</full-backup-content>

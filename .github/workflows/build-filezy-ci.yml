@@ -1,0 +1,31 @@
+# Build Filezy CI
+# Quick "does it still compile?" check for pull requests and side branches.
+# Pushes to main/master are covered by "Build Filezy", so they are skipped here.
+# Produces no APK.
+name: Build Filezy CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-filezy-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Compile check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-filezy
+
+      - name: Compile debug APK
+        run: gradle assembleDebug --stacktrace

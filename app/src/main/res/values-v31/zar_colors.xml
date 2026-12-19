@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zar_toolbar">@android:color/system_accent2_100</color>
+    <color name="zar_bg">@android:color/system_neutral1_10</color>
+    <color name="zar_primary">@android:color/system_accent1_500</color>
+    <color name="zar_accent">@android:color/system_accent1_700</color>
+    <color name="zar_accent_light">@android:color/system_accent2_100</color>
+    <color name="zar_select">@android:color/system_accent1_300</color>
+    <color name="zar_sheet_bg">@android:color/system_neutral1_50</color>
+</resources>

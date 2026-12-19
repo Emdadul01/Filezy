@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zar_text">#000000</color>
+    <color name="zar_text_sub">#555555</color>
+    <color name="zar_on_toolbar">#000000</color>
+    <color name="zar_row_bg">#20FFFFFF</color>
+    <color name="zar_toolbar_root">#DD3F0E</color>
+    <color name="zar_toolbar_root_content">#FFFFFF</color>
+    <bool name="zar_light">true</bool>
+    <color name="zar_toolbar">#DCE1F4</color>
+    <color name="zar_bg">#F9F9FD</color>
+    <color name="zar_primary">#5C6BA8</color>
+    <color name="zar_accent">#3F4E8C</color>
+    <color name="zar_accent_light">#C4CBEA</color>
+    <color name="zar_select">#5C6BA8</color>
+    <color name="zar_sheet_bg">#F1F1F6</color>
+    <color name="zar_sheet_text">#1B1B20</color>
+    <color name="zar_sheet_title">#000000</color>
+</resources>

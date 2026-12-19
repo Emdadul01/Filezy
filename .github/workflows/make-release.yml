@@ -1,0 +1,113 @@
+# Make Release
+# Run it manually (Actions > Make Release > Run workflow) and it publishes the
+# LATEST version as a GitHub Release:
+#   - version  = newest "(vX.Y)" heading in CHANGES.md (or the version you type in)
+#   - tag      = vX.Y, created on the commit you run it from
+#   - APK      = signed release APK, attached as Filezy-vX.Y.apk (+ .sha256)
+#   - notes    = that version's section of CHANGES.md
+#   - marked as "Latest" on the repository page
+# To ship a new version: add a "# Changes (v0.24)" section on top of CHANGES.md, push, run this.
+name: Make Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.24 (leave empty = latest version in CHANGES.md)"
+        type: string
+        required: false
+        default: ""
+      replace_existing:
+        description: "If this version is already released, delete it and release it again"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # create the tag and the release
+
+concurrency:
+  group: make-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-filezy
+        with:
+          version: ${{ inputs.version }}
+          require-version: "true"
+
+      - name: Build release APK
+        run: gradle assembleRelease --stacktrace
+
+      - name: Check APK signature
+        run: |
+          set -eu
+          apksigner="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$apksigner" ]; then
+            echo "::warning::apksigner not found, skipping signature check"
+            exit 0
+          fi
+          "$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+
+      - name: Prepare release files
+        run: |
+          set -eu
+          v="$FILEZY_VERSION_NAME"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/Filezy-v${v}.apk"
+          (cd dist && sha256sum "Filezy-v${v}.apk" > "Filezy-v${v}.apk.sha256")
+
+          # release notes = this version's section of CHANGES.md
+          awk -v pat="(v${v})" '
+            /^# / { if (found) exit; if (index($0, pat)) { found = 1; next } }
+            found { print }
+          ' CHANGES.md > body.md 2>/dev/null || true
+          {
+            echo "## Filezy v${v}"
+            echo
+            if [ -s body.md ]; then cat body.md; else echo "Release v${v}."; fi
+            echo
+            echo "---"
+            echo "Signed with the same key as every Filezy build, so it installs over the previous version."
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 "dist/Filezy-v${v}.apk.sha256")\`"
+          } > notes.md
+
+      - name: Publish release
+        env:
+          REPLACE: ${{ inputs.replace_existing }}
+        run: |
+          set -eu
+          tag="v${FILEZY_VERSION_NAME}"
+          repo="$GITHUB_REPOSITORY"
+
+          exists=false
+          gh release view "$tag" >/dev/null 2>&1 && exists=true
+          gh api "repos/$repo/git/ref/tags/$tag" >/dev/null 2>&1 && exists=true
+
+          if [ "$exists" = true ]; then
+            if [ "$REPLACE" != "true" ]; then
+              echo "::error::$tag already exists. Bump the version in CHANGES.md, or run again with 'replace_existing' ticked."
+              exit 1
+            fi
+            echo "Replacing existing $tag"
+            gh release delete "$tag" --yes >/dev/null 2>&1 || true
+            gh api -X DELETE "repos/$repo/git/refs/tags/$tag" >/dev/null 2>&1 || true
+          fi
+
+          gh release create "$tag" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Filezy v${FILEZY_VERSION_NAME}" \
+            --notes-file notes.md \
+            --latest
+
+          echo "### Released Filezy v${FILEZY_VERSION_NAME}" >> "$GITHUB_STEP_SUMMARY"
+          echo "$(gh release view "$tag" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"

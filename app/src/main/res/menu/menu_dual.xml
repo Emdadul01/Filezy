@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_dual_select_all"
+        android:title="@string/select_all"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_dual_add"
+        android:title="@string/dual_new_tab"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_swap"
+        android:title="@string/dual_swap"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_mirror"
+        android:title="@string/dual_mirror"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_sort"
+        android:title="@string/sort_by"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_hidden"
+        android:checkable="true"
+        android:title="@string/show_hidden"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_layout"
+        android:title="@string/dual_layout"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_drop"
+        android:title="@string/dual_drop"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_refresh"
+        android:title="@string/refresh"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_tools"
+        android:title="@string/tools"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_dual_settings"
+        android:title="@string/settings"
+        app:showAsAction="never" />
+</menu>
