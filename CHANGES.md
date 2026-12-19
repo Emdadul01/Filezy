@@ -1,3 +1,15 @@
+# Changes (v0.27)
+- Updates from GitHub (Settings > Updates): Filezy checks for a newer version when it opens (at most every 6 hours, can be
+  switched off) and has "Check for updates now". Update type: Release (GitHub Releases) or CI (the newest build of
+  "Build Filezy CI"). Neither needs a GitHub login. It downloads the .apk and starts the installer.
+- "Build Filezy CI" now runs on every push and keeps the newest main-branch build on a rolling "Filezy CI build"
+  pre-release (tag ci-latest), which is what the CI update type reads. It is never marked as the latest release.
+- "Build Filezy" is now run by hand only (debug, release or both). Its APKs, and those of "Build Filezy CI", are plain
+  .apk downloads (no .zip around them), named Filezy-<version>-<type>-<build>.apk.
+- "Make Release" asks for a description that is shown on the release page.
+- Fix: in Information > Checksums the keyboard did not open to paste a checksum to compare.
+- Settings > About shows the real version.
+
 # Changes (v0.26)
 - Builds and releases now run on GitHub Actions: "Build Filezy CI" (compile check), "Build Filezy" (APK as a download) and
   "Make Release" (publishes the latest version from this file as a GitHub Release with a signed APK).

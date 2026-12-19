@@ -27,6 +27,13 @@ class FolderPref(
     val emptyText: String
 ) : Pref()
 
+/** A row that does something when tapped (id tells the settings page what). */
+class ActionPref(
+    val title: String,
+    val summary: String,
+    val id: String
+) : Pref()
+
 class Page(val id: String, val title: String, val prefs: List<Pref>)
 
 object SettingsSchema {
@@ -155,6 +162,25 @@ object SettingsSchema {
                 ChoicePref("Editor text size", "", listOf("Small", "Normal", "Large", "Extra large"), Prefs::editorSize),
                 FolderPref("APK backup folder", "Where APK manager saves backups", Prefs::apkBackupFolder, "Filezy/APK on internal storage"),
                 FolderPref("Wi-Fi Direct receive folder", "Where files received from another phone are saved", Prefs::p2pFolder, "Download/Filezy")
+            )
+        ),
+        Page(
+            "updates", "Updates", listOf(
+                SwitchPref(
+                    "Check for updates automatically",
+                    "When Filezy opens, at most every 6 hours. You are only asked when a newer version exists",
+                    Prefs::updateAuto
+                ),
+                ChoicePref(
+                    "Update type",
+                    "",
+                    listOf(
+                        "Release (stable): GitHub Releases",
+                        "CI (newest, for testing): latest build of \"Build Filezy CI\""
+                    ),
+                    Prefs::updateChannel
+                ),
+                ActionPref("Check for updates now", "", "check_updates")
             )
         ),
         Page(

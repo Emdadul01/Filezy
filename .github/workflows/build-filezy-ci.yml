@@ -1,13 +1,15 @@
 # Build Filezy CI
-# Quick "does it still compile?" check for pull requests and side branches.
-# Pushes to main/master are covered by "Build Filezy", so they are skipped here.
-# Produces no APK.
+# Runs on every push and pull request: builds the debug APK and checks it compiles.
+#   - the APK is kept 7 days as a plain .apk (Actions run > Artifacts)
+#   - on main/master it is also put on the rolling "CI" pre-release (tag ci-latest). That is what the Filezy app
+#     reads for Settings > Updates > Update type "CI", so the app needs no GitHub login to get it.
+#     The pre-release is never marked "Latest", so it does not touch real releases.
 name: Build Filezy CI
 
 on:
   pull_request:
   push:
-    branches-ignore: [ main, master ]
+    branches: [ '**' ]
   workflow_dispatch:
 
 permissions:
@@ -19,9 +21,11 @@ concurrency:
 
 jobs:
   ci:
-    name: Compile check
+    name: Compile and package
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write   # needed to update the ci-latest pre-release (ignored for pull requests from forks)
     steps:
       - uses: actions/checkout@v4
 
@@ -29,3 +33,42 @@ jobs:
 
       - name: Compile debug APK
         run: gradle assembleDebug --stacktrace
+
+      - name: Package debug APK
+        id: apk
+        uses: ./.github/actions/package-apk
+        with:
+          type: debug
+          tag: ci
+          retention-days: 7
+
+      # A failure here never fails the build: the APK is still in Artifacts.
+      - name: Publish to the CI pre-release
+        if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ steps.apk.outputs.file }}
+        run: |
+          set -eu
+          tag=ci-latest
+          {
+            echo "Newest build from the main branch (version ${FILEZY_VERSION_NAME}, build ${FILEZY_VERSION_CODE})."
+            echo
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Built: $(date -u '+%Y-%m-%d %H:%M') UTC"
+            echo
+            echo "A test build. For stable versions use the Releases page."
+          } > notes.md
+
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --prerelease --target "$GITHUB_SHA" \
+              --title "Filezy CI build" --notes-file notes.md
+          fi
+          # put the new APK first, then remove the old one(s): there is always a file to download
+          gh release upload "$tag" "$APK" --clobber
+          new="$(basename "$APK")"
+          gh release view "$tag" --json assets --jq '.assets[].name' | while read -r name; do
+            [ "$name" = "$new" ] || gh release delete-asset "$tag" "$name" --yes
+          done
+          gh release edit "$tag" --notes-file notes.md --prerelease

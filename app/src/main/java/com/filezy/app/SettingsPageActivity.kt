@@ -41,6 +41,7 @@ class SettingsPageActivity : AppCompatActivity() {
                 is SwitchPref -> bindSwitch(row, pref)
                 is ChoicePref -> bindChoice(row, pref)
                 is FolderPref -> bindFolder(row, pref)
+                is ActionPref -> bindAction(row, pref)
             }
             container.addView(row)
         }
@@ -99,6 +100,15 @@ class SettingsPageActivity : AppCompatActivity() {
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
+        }
+    }
+
+    private fun bindAction(row: View, pref: ActionPref) {
+        row.findViewById<TextView>(R.id.prefTitle).text = pref.title
+        row.findViewById<TextView>(R.id.prefSummary).text =
+            "Installed: " + Updater.installedName(this) + " (build " + Updater.installedCode(this) + ")"
+        row.setOnClickListener {
+            if (pref.id == "check_updates") Updater.checkNow(this, prefs, silent = false)
         }
     }
 

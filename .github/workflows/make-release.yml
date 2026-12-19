@@ -4,7 +4,7 @@
 #   - version  = newest "(vX.Y)" heading in CHANGES.md (or the version you type in)
 #   - tag      = vX.Y, created on the commit you run it from
 #   - APK      = signed release APK, attached as Filezy-vX.Y.apk (+ .sha256)
-#   - notes    = that version's section of CHANGES.md
+#   - notes    = the description you type when running it + that version's section of CHANGES.md
 #   - marked as "Latest" on the repository page
 # To ship a new version: add a "# Changes (v0.24)" section on top of CHANGES.md, push, run this.
 name: Make Release
@@ -14,6 +14,11 @@ on:
     inputs:
       version:
         description: "Version to release, e.g. 0.24 (leave empty = latest version in CHANGES.md)"
+        type: string
+        required: false
+        default: ""
+      description:
+        description: "Description shown on the release page (use \\n for a new line; empty = only the notes from CHANGES.md)"
         type: string
         required: false
         default: ""
@@ -58,6 +63,8 @@ jobs:
           "$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare release files
+        env:
+          DESCRIPTION: ${{ inputs.description }}
         run: |
           set -eu
           v="$FILEZY_VERSION_NAME"
@@ -73,7 +80,13 @@ jobs:
           {
             echo "## Filezy v${v}"
             echo
-            if [ -s body.md ]; then cat body.md; else echo "Release v${v}."; fi
+            # the description typed when running the workflow ("\n" = new line)
+            desc="${DESCRIPTION//\\n/$'\n'}"
+            if [ -n "$(printf '%s' "$desc" | tr -d '[:space:]')" ]; then
+              printf '%s\n\n' "$desc"
+              if [ -s body.md ]; then echo "### Changes"; echo; fi
+            fi
+            if [ -s body.md ]; then cat body.md; elif [ -z "${desc//[[:space:]]/}" ]; then echo "Release v${v}."; fi
             echo
             echo "---"
             echo "Signed with the same key as every Filezy build, so it installs over the previous version."

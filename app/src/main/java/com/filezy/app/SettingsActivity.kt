@@ -41,11 +41,11 @@ class SettingsActivity : AppCompatActivity() {
 
         val about = layoutInflater.inflate(R.layout.item_pref, container, false)
         about.findViewById<TextView>(R.id.prefTitle).text = getString(R.string.about)
-        about.findViewById<TextView>(R.id.prefSummary).text = getString(R.string.version_text)
+        about.findViewById<TextView>(R.id.prefSummary).text = "Filezy " + Updater.installedName(this)
         about.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.app_name)
-                .setMessage(R.string.version_text)
+                .setMessage("Filezy " + Updater.installedName(this) + "\nBuild " + Updater.installedCode(this))
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }

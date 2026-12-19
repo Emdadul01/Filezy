@@ -494,6 +494,7 @@ class DualPaneActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        Updater.autoCheck(this, prefs)
         if (Appearance.key(prefs) != appliedKey) {
             recreate()
             return

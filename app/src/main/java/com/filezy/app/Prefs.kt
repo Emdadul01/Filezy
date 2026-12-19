@@ -33,6 +33,15 @@ class Prefs(context: Context) {
         }
     }
 
+    // ---- Updates
+    var updateAuto by boolPref("update_auto", true)
+    var updateChannel by intPref("update_channel", 0)   // 0 Release (GitHub Releases), 1 CI (GitHub Actions)
+    var updateLastCheck: Long
+        get() = sp.getLong("update_last_check", 0L)
+        set(value) {
+            sp.edit().putLong("update_last_check", value).apply()
+        }
+
     // ---- General
     var homeFolder by strPref("home", "")
     var archiveAction by intPref("archive_action", 0)   // 0 menu, 1 view, 2 extract here, 3 extract to folder

@@ -414,6 +414,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (isFinishing) return
+        Updater.autoCheck(this, prefs)
         if (Appearance.key(prefs) != appliedKey) {
             recreate()
             return

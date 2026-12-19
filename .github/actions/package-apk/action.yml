@@ -1,0 +1,53 @@
+# Shared by "Build Filezy CI" and "Build Filezy".
+# Copies the built APK to a clear file name and uploads it as a DIRECT .apk (not a .zip):
+#   Filezy-<version>-<tag>-<versionCode>.apk      (tag = debug, release or ci)
+# The Filezy app's "CI" update channel reads the versionCode from the "ci" file name, so keep the pattern.
+name: Package APK
+description: Name the built APK and upload it unzipped
+
+inputs:
+  type:
+    description: "debug or release"
+    required: true
+  tag:
+    description: "Word used in the file name (default: the type)"
+    required: false
+    default: ""
+  retention-days:
+    description: "How many days GitHub keeps the file"
+    required: false
+    default: "30"
+
+outputs:
+  file:
+    description: "Path of the packaged APK"
+    value: ${{ steps.pack.outputs.file }}
+
+runs:
+  using: composite
+  steps:
+    - id: pack
+      shell: bash
+      env:
+        TYPE: ${{ inputs.type }}
+        TAG: ${{ inputs.tag }}
+      run: |
+        set -eu
+        src="app/build/outputs/apk/${TYPE}/app-${TYPE}.apk"
+        if [ ! -f "$src" ]; then
+          echo "::error::$src not found. Did the $TYPE build run?"
+          exit 1
+        fi
+        mkdir -p dist
+        out="dist/Filezy-${FILEZY_VERSION_NAME}-${TAG:-$TYPE}-${FILEZY_VERSION_CODE}.apk"
+        cp "$src" "$out"
+        echo "file=$out" >> "$GITHUB_OUTPUT"
+        echo "- \`$(basename "$out")\` ($(du -h "$out" | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+
+    # archive: false = the artifact is the .apk itself, no .zip around it (needs upload-artifact v7)
+    - uses: actions/upload-artifact@v7
+      with:
+        path: ${{ steps.pack.outputs.file }}
+        archive: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention-days }}

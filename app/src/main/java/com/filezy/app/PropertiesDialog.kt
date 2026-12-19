@@ -11,6 +11,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.text.format.Formatter
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -64,11 +65,15 @@ object PropertiesDialog {
 
         val scroll = ScrollView(a)
         scroll.addView(box)
-        MaterialAlertDialogBuilder(a)
+        val dialog = MaterialAlertDialogBuilder(a)
             .setTitle(R.string.properties)
             .setView(scroll)
             .setPositiveButton(android.R.string.ok, null)
             .show()
+        // A dialog that has no EditText when it opens gets FLAG_ALT_FOCUSABLE_IM (the keyboard cannot talk to it). The compare
+        // box below is added later, so without this the keyboard never opened to paste a checksum.
+        dialog.window?.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         // size / contents
         thread {
