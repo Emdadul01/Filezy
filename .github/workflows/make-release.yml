@@ -72,22 +72,27 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/Filezy-v${v}.apk"
           (cd dist && sha256sum "Filezy-v${v}.apk" > "Filezy-v${v}.apk.sha256")
 
-          # release notes = this version's section of CHANGES.md
+          # this version's section of CHANGES.md
           awk -v pat="(v${v})" '
             /^# / { if (found) exit; if (index($0, pat)) { found = 1; next } }
             found { print }
           ' CHANGES.md > body.md 2>/dev/null || true
+          # Same layout as the CI notes, so the Filezy app shows it as a tidy "What's new" list:
+          #   ### Release v0.27 · date, the description, then groups (New / Fixes / Changes) made from CHANGES.md
+          desc="${DESCRIPTION//\\n/$'\n'}"
+          has_desc=false
+          if [ -n "$(printf '%s' "$desc" | tr -d '[:space:]')" ]; then has_desc=true; fi
+          awk -f .github/scripts/changelog.awk body.md > groups.md 2>/dev/null || : > groups.md
           {
-            echo "## Filezy v${v}"
+            echo "### Release v${v} · $(date -u '+%Y-%m-%d %H:%M') UTC"
             echo
-            # the description typed when running the workflow ("\n" = new line)
-            desc="${DESCRIPTION//\\n/$'\n'}"
-            if [ -n "$(printf '%s' "$desc" | tr -d '[:space:]')" ]; then
-              printf '%s\n\n' "$desc"
-              if [ -s body.md ]; then echo "### Changes"; echo; fi
+            if [ "$has_desc" = true ]; then printf '%s\n\n' "$desc"; fi
+            if [ -s groups.md ]; then
+              cat groups.md
+            elif [ "$has_desc" = false ]; then
+              echo "Release v${v}."
+              echo
             fi
-            if [ -s body.md ]; then cat body.md; elif [ -z "${desc//[[:space:]]/}" ]; then echo "Release v${v}."; fi
-            echo
             echo "---"
             echo "Signed with the same key as every Filezy build, so it installs over the previous version."
             echo

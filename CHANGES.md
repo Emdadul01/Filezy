@@ -9,8 +9,10 @@
 - "Make Release" asks for a description that is shown on the release page.
 - Fix: in Information > Checksums the keyboard did not open to paste a checksum to compare.
 - Settings > About shows the real version.
-- The "Update available" box shows the new version, the installed version, the update type and "What's new": for a release
-  its description and notes, for a CI build the last commits and the newest notes from CHANGES.md.
+- New update screen: installed version -> new version, how many new / fixed / changed items, and a timeline with a card for
+  each build. A CI build lists ONLY what changed in that build (the commits pushed since the previous CI build, sorted into
+  New / Fixes / Changes); if you skipped builds you see each of them. A release shows its description and its section of
+  CHANGES.md. Buttons: GitHub (opens the release page) and Download.
 - The update check reads the normal GitHub pages first, so it works on shared networks where the GitHub API limit is already used up; the API (with your GitHub login when you have one) is only the fallback.
 
 # Changes (v0.26)

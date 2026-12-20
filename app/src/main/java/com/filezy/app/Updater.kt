@@ -46,12 +46,33 @@ object Updater {
     @Volatile
     private var autoChecked = false
 
+    /**
+     * One entry of the change list: a CI build or a release, with what changed in it. [groups] is New / Fixes / Changes
+     * in that order, each with its lines. [build] is 0 for a release.
+     */
+    class Entry(
+        val kind: String,
+        val version: String,
+        val build: Long,
+        val timeMs: Long,
+        val intro: String,
+        val groups: List<Pair<String, List<String>>>
+    )
+
     class Update(
         val channel: Int,
         val label: String,
         val notes: String,
         val url: String,
-        val size: Long
+        val size: Long,
+        /** The change list read from [notes], newest first (empty when the notes are not in the structured format). */
+        val entries: List<Entry> = emptyList(),
+        /** The GitHub page of this release. */
+        val page: String = "",
+        /** The version name of the new version, for example 0.27. */
+        val version: String = "",
+        /** The build number of the new version (CI builds), 0 for a release. */
+        val build: Long = 0L
     )
 
     class Result(val update: Update?, val error: String?, val latest: String)
@@ -215,8 +236,85 @@ object Updater {
         }
     }
 
+    private class Draft(val head: String) {
+        val intro = StringBuilder()
+        val groups = LinkedHashMap<String, MutableList<String>>()
+        var current: MutableList<String>? = null
+        var introDone = false
+    }
+
+    private fun parseTime(s: String): Long = try {
+        java.time.LocalDateTime.parse(s.substring(0, 16).replace(' ', 'T')).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+    } catch (e: Exception) {
+        0L
+    }
+
+    /**
+     * Reads the notes.md written by the workflows:
+     *   ### Build 29961800 · v0.27 · 2026-12-20 04:30 UTC · abc1234     (CI, one per build, newest first)
+     *   ### Release v0.27 · 2026-12-20 04:30 UTC                         (a release)
+     *   [a description]  then  #### New / #### Fixes / #### Changes  with "- " lines. "---" ends the entry's text.
+     */
+    fun parseNotes(text: String): List<Entry> {
+        val drafts = ArrayList<Draft>()
+        var d: Draft? = null
+        for (raw in text.lines()) {
+            val line = raw.trimEnd()
+            if (line.startsWith("### Build ") || line.startsWith("### Release ")) {
+                d = Draft(line.substring(4).trim())
+                drafts.add(d)
+                continue
+            }
+            val cur = d ?: continue
+            when {
+                line.startsWith("#### ") -> {
+                    val name = line.substring(5).trim()
+                    val list = cur.groups.getOrPut(name) { ArrayList() }
+                    cur.current = list
+                    cur.introDone = true
+                }
+                line == "---" -> {
+                    cur.current = null
+                    cur.introDone = true
+                }
+                line.startsWith("- ") -> cur.current?.add(line.substring(2).trim())
+                cur.introDone -> {}
+                line.isBlank() -> if (cur.intro.isNotEmpty() && !cur.intro.endsWith("\n\n")) cur.intro.append("\n")
+                else -> {
+                    if (cur.intro.isNotEmpty() && !cur.intro.endsWith("\n")) cur.intro.append("\n")
+                    cur.intro.append(line.trim())
+                }
+            }
+        }
+        val dateShape = Regex("^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d.*")
+        val versionShape = Regex("^v\\d.*")
+        val out = ArrayList<Entry>()
+        for (x in drafts) {
+            val parts = x.head.split(" \u00B7 ").map { it.trim() }
+            val kind = parts[0].substringBefore(' ')
+            val first = parts[0].substringAfter(' ', "")
+            var version = ""
+            var build = 0L
+            var time = 0L
+            if (kind == "Build") build = first.toLongOrNull() ?: 0L else version = first.removePrefix("v")
+            for (p in parts.drop(1)) {
+                if (versionShape.matches(p)) version = p.removePrefix("v") else if (dateShape.matches(p)) time = parseTime(p)
+            }
+            val groups = ArrayList<Pair<String, List<String>>>()
+            for (g in listOf("New", "Fixes", "Changes")) {
+                val items = x.groups[g]
+                if (items != null && items.isNotEmpty()) groups.add(Pair(g, items.toList()))
+            }
+            for ((name, items) in x.groups) {
+                if (name !in listOf("New", "Fixes", "Changes") && items.isNotEmpty()) groups.add(Pair(name, items.toList()))
+            }
+            out.add(Entry(kind, version, build, time, x.intro.toString().trim(), groups))
+        }
+        return out
+    }
+
     /** Release text is Markdown; make it easy to read in a plain dialog. */
-    private fun plainNotes(t: String): String =
+    fun plainNotes(t: String): String =
         t.lines()
             .filter { it.trim() != "---" }
             .joinToString("\n") { line ->
@@ -243,8 +341,13 @@ object Updater {
             ?: return Result(null, "Release $tag has no APK file", tag)
         if (compareVersions(tag, installedName(ctx)) <= 0) return Result(null, null, tag)
         val name = j.jStr("name").ifEmpty { "Filezy $tag" }
+        val body = j.jStr("body").trim()
         return Result(
-            Update(CHANNEL_RELEASE, name, j.jStr("body").trim(), asset.jStr("browser_download_url"), asset.jLong("size")),
+            Update(
+                CHANNEL_RELEASE, name, body, asset.jStr("browser_download_url"), asset.jLong("size"),
+                parseNotes(body), "https://github.com/$REPO/releases/tag/" + java.net.URLEncoder.encode(tag, "UTF-8"),
+                tag.removePrefix("v")
+            ),
             null, tag
         )
     }
@@ -259,8 +362,12 @@ object Updater {
         val html = pageText("https://github.com/$REPO/releases/expanded_assets/$raw") ?: return null
         val file = Regex("/releases/download/" + Regex.escape(raw) + "/([^\"?#<>\\s]+?\\.apk)").find(html)?.groupValues?.get(1)
             ?: return null
+        val notes = notesFor(ctx, raw)
         return Result(
-            Update(CHANNEL_RELEASE, "Filezy $tag", notesFor(ctx, raw), "https://github.com/$REPO/releases/download/$raw/$file", 0L),
+            Update(
+                CHANNEL_RELEASE, "Filezy $tag", notes, "https://github.com/$REPO/releases/download/$raw/$file", 0L,
+                parseNotes(notes), "https://github.com/$REPO/releases/tag/$raw", tag.removePrefix("v")
+            ),
             null, tag
         )
     }
@@ -279,7 +386,7 @@ object Updater {
             throw e
         }
         val names = j["assets"].jList().map { it.jMap() }
-        return pickCi(ctx, names.map { Triple(it.jStr("name"), it.jStr("browser_download_url"), it.jLong("size")) }, j.jStr("body").trim())
+        return pickCi(ctx, names.map { Triple(it.jStr("name"), it.jStr("browser_download_url"), it.jLong("size")) }) { j.jStr("body").trim() }
     }
 
     private fun noCiYet() = Result(
@@ -293,16 +400,11 @@ object Updater {
         val files = Regex("/releases/download/ci-latest/([^\"?#<>\\s]+?\\.apk)").findAll(html).map { it.groupValues[1] }.distinct().toList()
         if (files.isEmpty()) return null
         val assets = files.map { Triple(it, "https://github.com/$REPO/releases/download/ci-latest/$it", 0L) }
-        val r = pickCi(ctx, assets, "")
-        if (r.update == null) return r
-        return Result(
-            Update(r.update.channel, r.update.label, notesFor(ctx, "ci-latest"), r.update.url, r.update.size),
-            null, r.latest
-        )
+        return pickCi(ctx, assets) { notesFor(ctx, "ci-latest") }
     }
 
     /** From (file name, url, size) take the CI build with the highest build number. */
-    private fun pickCi(ctx: Context, assets: List<Triple<String, String, Long>>, notes: String): Result {
+    private fun pickCi(ctx: Context, assets: List<Triple<String, String, Long>>, notes: () -> String): Result {
         var bestCode = -1L
         var best: Triple<String, String, Long>? = null
         var bestVer = ""
@@ -318,7 +420,14 @@ object Updater {
         val asset = best ?: return Result(null, "The CI release has no APK yet (a build may be running). Try again in a few minutes.", "")
         val label = "$bestVer (CI build $bestCode)"
         if (bestCode <= installedCode(ctx)) return Result(null, null, label)
-        return Result(Update(CHANNEL_CI, "Filezy $bestVer (CI build $bestCode)", notes, asset.second, asset.third), null, label)
+        val text = notes()
+        return Result(
+            Update(
+                CHANNEL_CI, "Filezy $bestVer (CI build $bestCode)", text, asset.second, asset.third,
+                parseNotes(text), "https://github.com/$REPO/releases/tag/ci-latest", bestVer, bestCode
+            ),
+            null, label
+        )
     }
 
     // ---------------------------------------------------------------- download
@@ -438,20 +547,7 @@ object Updater {
     }
 
     private fun showUpdate(a: Activity, u: Update) {
-        val plain = plainNotes(u.notes)
-        val notes = if (plain.length > 3000) plain.take(3000) + "..." else plain
-        val sizeText = if (u.size > 0) " (" + android.text.format.Formatter.formatFileSize(a, u.size) + ")" else ""
-        val type = if (u.channel == CHANNEL_CI) "CI build (for testing)" else "Release"
-        val msg = "New: " + u.label + sizeText + "\n" +
-            "Installed: Filezy " + installedName(a) + " (build " + installedCode(a) + ")\n" +
-            "Type: " + type +
-            (if (notes.isNotEmpty()) "\n\nWhat's new:\n" + notes else "")
-        MaterialAlertDialogBuilder(a)
-            .setTitle("Update available")
-            .setMessage(msg)
-            .setPositiveButton("Download and install") { _, _ -> startDownload(a, u) }
-            .setNegativeButton("Later", null)
-            .show()
+        UpdateSheet.show(a, u) { startDownload(a, u) }
     }
 
     private fun startDownload(a: Activity, u: Update) {

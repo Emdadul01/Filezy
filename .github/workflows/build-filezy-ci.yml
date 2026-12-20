@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 10   # so the notes can list the last commits
+          fetch-depth: 50   # so the notes can list the commits since the previous CI build
 
       - uses: ./.github/actions/setup-filezy
 
@@ -54,19 +54,41 @@ jobs:
         run: |
           set -eu
           tag=ci-latest
-          # notes.md is shown inside the Filezy app ("What's new") and on the release page
+          # notes.md is the CI change list shown in the Filezy update box and on the release page.
+          # One entry per build, newest first, and each entry holds ONLY what changed in that build: the commits made
+          # since the previous published build. The older entries are kept from the previous notes.md.
+          now="$(date -u '+%Y-%m-%d %H:%M')"
+          gh release download "$tag" --pattern notes.md --output prev.md --clobber 2>/dev/null || : > prev.md
+          prev_sha="$(awk '/^### Build / { n = split($0, p, " · "); gsub(/[ \r]/, "", p[n]); print p[n]; exit }' prev.md)"
+
+          rev="$GITHUB_SHA"; limit=1
+          if [ -n "$prev_sha" ] && git cat-file -e "${prev_sha}^{commit}" 2>/dev/null \
+             && git merge-base --is-ancestor "$prev_sha" "$GITHUB_SHA" 2>/dev/null; then
+            rev="${prev_sha}..${GITHUB_SHA}"; limit=15
+          fi
+          git log --no-merges -n "$limit" --format='- %s%n%b' "$rev" | awk -f .github/scripts/changelog.awk > groups.md || : > groups.md
+          if [ ! -s groups.md ]; then
+            if [ "$prev_sha" = "${GITHUB_SHA:0:7}" ]; then msg="Built again from the same code"; else msg="Small changes (no description was written for this push)"; fi
+            printf '#### Changes\n- %s\n\n' "$msg" > groups.md
+          fi
           {
-            echo "Newest build from the main branch: version ${FILEZY_VERSION_NAME}, build ${FILEZY_VERSION_CODE}."
-            echo "Built $(date -u '+%Y-%m-%d %H:%M') UTC, commit ${GITHUB_SHA:0:7}."
+            echo "### Build ${FILEZY_VERSION_CODE} · v${FILEZY_VERSION_NAME} · ${now} UTC · ${GITHUB_SHA:0:7}"
             echo
-            echo "## Recent changes"
-            git log -10 --format='- %s (%h)'
+            cat groups.md
+          } > entry.md
+          {
+            echo "# Filezy CI builds"
             echo
-            # the top section of CHANGES.md (the newest version's notes)
-            awk '/^# / { if (n) exit; n = 1; sub(/^# /, ""); print "## " $0; next } n { print }' CHANGES.md
+            echo "Test builds of the main branch, newest first. For stable versions use the Releases page."
             echo
-            echo "A test build. For stable versions use the Releases page."
+            cat entry.md
+            # earlier builds (not this build number again), at most 14
+            awk -v b="$FILEZY_VERSION_CODE" -v keep=14 '
+              /^### Build / { n++; skip = ($3 == b) }
+              n >= 1 && n <= keep && !skip { print }
+            ' prev.md
           } > notes.md
+          cat entry.md >> "$GITHUB_STEP_SUMMARY"
 
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" --prerelease --target "$GITHUB_SHA" \
