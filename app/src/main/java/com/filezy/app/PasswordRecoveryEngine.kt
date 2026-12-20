@@ -275,7 +275,7 @@ object PasswordRecovery {
         }
 
         private fun confirmFull(zf: ZipFile, header: FileHeader, password: String, buf: ByteArray, crc: CRC32): Boolean {
-            val bytesRead: Long
+            var bytesRead: Long
             try {
                 bytesRead = decompressAndCrc(zf, header, password, buf, crc)
             } catch (e: ZipException) {
