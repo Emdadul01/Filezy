@@ -478,6 +478,16 @@ class PasswordRecoveryActivity : AppCompatActivity() {
             result.error == "empty_source" -> {
                 showError(getString(R.string.pwd_select_charset))
             }
+            result.error == "low_memory" -> {
+                backToOptions()
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.pwd_not_found_title)
+                    .setMessage(
+                        getString(R.string.pwd_low_memory_message, PasswordRecovery.readable(result.tried), formatDuration(result.elapsedMs))
+                    )
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
             else -> showNotFound(result.tried, result.elapsedMs, result.error)
         }
     }

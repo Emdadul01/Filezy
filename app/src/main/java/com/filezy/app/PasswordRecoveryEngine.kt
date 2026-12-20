@@ -13,6 +13,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.zip.CRC32
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
@@ -257,23 +258,44 @@ object PasswordRecovery {
         // on every single candidate, piling that allocation churn on top of AES's own PBKDF2 cost until the
         // threads stalled for good instead of recovering. Reusing one buffer and one CRC32 per thread removes
         // this allocation from the hot path entirely; crc.reset() replaces `CRC32()`.
-        private fun confirmFull(zf: ZipFile, header: FileHeader, password: String, buf: ByteArray, crc: CRC32): Boolean {
+        /** Decompresses the whole entry, feeding [crc]. Returns how many bytes it read, for the length check below. */
+        private fun decompressAndCrc(zf: ZipFile, header: FileHeader, password: String, buf: ByteArray, crc: CRC32): Long {
             zf.setPassword(password.toCharArray())
             crc.reset()
-            try {
-                zf.getInputStream(header).use { ins ->
-                    while (true) {
-                        val n = ins.read(buf)
-                        if (n < 0) break
-                        crc.update(buf, 0, n)
-                    }
+            var total = 0L
+            zf.getInputStream(header).use { ins ->
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    crc.update(buf, 0, n)
+                    total += n
                 }
-            } catch (e: Exception) {
-                // Wrong AES password surfaces here too: zip4j checks the entry's HMAC-SHA1 authentication
-                // code against the full ciphertext once the read above reaches EOF, and throws if it does
-                // not match — that is this case, and it is exactly as reliable a "wrong password" signal as
-                // a CRC mismatch is for ZipCrypto.
+            }
+            return total
+        }
+
+        private fun confirmFull(zf: ZipFile, header: FileHeader, password: String, buf: ByteArray, crc: CRC32): Boolean {
+            val bytesRead: Long
+            try {
+                bytesRead = decompressAndCrc(zf, header, password, buf, crc)
+            } catch (e: ZipException) {
+                // zip4j's own verdict that the password is wrong (bad CRC/MAC, bad padding, ...) — as reliable a
+                // "wrong password" signal as a CRC mismatch below, nothing to gain by retrying it.
                 return false
+            } catch (e: Exception) {
+                // Anything else here (plain IOException, a one-off read hiccup...) is NOT zip4j saying the
+                // password is wrong — it is this specific read failing for some other reason, on what may be a
+                // many-hundred-MB stream for a large archive entry. Treating it the same as a wrong password
+                // would silently report the *correct* password as wrong if the hiccup happened to land on it, with
+                // no way to tell afterwards that this is what happened. One retry (a fresh decompress from the
+                // start, not a resume) costs nothing for a candidate that really is wrong — it still ends up
+                // "false" either way — but recovers a candidate that was only ever rejected by a transient fault,
+                // which large files are far more exposed to simply because the read takes that much longer.
+                bytesRead = try {
+                    decompressAndCrc(zf, header, password, buf, crc)
+                } catch (e2: Exception) {
+                    return false
+                }
             }
             // THE BUG: WinZip's AE-2 format (what zip4j itself writes, and what most modern AES zips use)
             // deliberately stores CRC-32 as 0 in both the local and central-directory headers for every AES
@@ -294,6 +316,21 @@ object PasswordRecovery {
             // read there usually just means the 1-in-256 header pre-check should have rejected the
             // candidate earlier but didn't), so it still needs the real CRC-32 compare below.
             if (header.encryptionMethod == EncryptionMethod.AES) return true
+            // Some ZipCrypto archives — in practice, overwhelmingly large, streamed entries written with a data
+            // descriptor (see the comment in ZipCryptoCipher.forEntry on why those need to reach this function at
+            // all) — turn out to carry the exact same "0 instead of a real value" placeholder bug the AES case
+            // above already had to work around, just from a careless or lazy third-party archiver rather than by
+            // the format's own design: header.crc parses as 0 for a file that plainly is not empty
+            // (uncompressedSize > 0). Demanding an exact match against that unusable placeholder would reject the
+            // correct password every single time, the same class of 100%-reproducible miss the AES fix above
+            // targets. A successful full decompression down to the entry's declared length is already a strong
+            // signal on its own here: ZipCrypto decryption with the wrong password turns the compressed bytes into
+            // effectively-random noise, and feeding random noise to DEFLATE fails almost immediately with a format
+            // error — it essentially never happens to inflate cleanly all the way to the entry's exact recorded
+            // size by chance. So when the archive's own recorded CRC cannot be trusted, "decompressed cleanly to
+            // the expected length" is accepted in its place, exactly as AES already relies on "decrypted and
+            // authenticated cleanly" instead of a CRC it cannot populate either.
+            if (header.crc == 0L && header.uncompressedSize > 0L) return bytesRead == header.uncompressedSize
             return crc.value == header.crc
         }
 
@@ -386,6 +423,13 @@ object PasswordRecovery {
             val index = AtomicLong(0)
             val found = AtomicReference<String?>(null)
             val latch = CountDownLatch(threads)
+            // Set when a candidate had to be given up on after running out of memory on every retry (see the
+            // OutOfMemoryError handling in the worker loop below) — a real possibility on a large archive entry,
+            // where confirmFull() has far more to decompress per try and far longer for memory pressure from the
+            // other worker threads to build up underneath it. That candidate is skipped, not wrongly marked as a
+            // tested-and-failed password, but it genuinely never got a verdict — so if the source is exhausted
+            // with this flag set, the final result says so instead of claiming every candidate was ruled out.
+            val memoryLimited = AtomicBoolean(false)
 
             // Each worker claims a batch of indices at once instead of one atomic getAndIncrement() per
             // candidate, and only folds its local "tried" count (and the candidate it just tried, for the
@@ -469,15 +513,49 @@ object PasswordRecovery {
                                 pauseCheck()
                                 if (cancelled || found.get() != null) break@outer
                                 val candidate = source.at(i)
-                                val ok = try {
-                                    if (fastCheck != null) {
-                                        // cheap in-memory check first; only the rare pass pays for a real full decompress
-                                        fastCheck.matches(candidate) && confirmFull(zf, header, candidate, buf, crc)
-                                    } else {
-                                        confirmFull(zf, header, candidate, buf, crc)
+                                // Up to 3 tries: confirmFull() decompresses the whole entry, and on a large one
+                                // that is a lot more allocation, over a lot more wall-clock time, for GC pressure
+                                // from every other worker thread's own confirmFull() to land in — a real
+                                // OutOfMemoryError here is a live possibility that was never going to happen on a
+                                // small test archive. OutOfMemoryError is an Error, not an Exception, so the plain
+                                // `catch (e: Exception)` this used to be does NOT catch it: left unhandled, it
+                                // would escape this whole candidate loop, skip straight to the `finally` below
+                                // (closing zf, counting the latch down) and kill this entire worker thread — every
+                                // remaining candidate in its share of the keyspace, the real password very possibly
+                                // among them, would simply never be tried again, yet the run would still finish
+                                // and report "exhausted" as if every candidate had genuinely been ruled out.
+                                var ok = false
+                                var attempt = 0
+                                oomRetry@ while (true) {
+                                    attempt++
+                                    try {
+                                        ok = if (fastCheck != null) {
+                                            // cheap in-memory check first; only the rare pass pays for a real full decompress
+                                            fastCheck.matches(candidate) && confirmFull(zf, header, candidate, buf, crc)
+                                        } else {
+                                            confirmFull(zf, header, candidate, buf, crc)
+                                        }
+                                        break@oomRetry
+                                    } catch (oom: OutOfMemoryError) {
+                                        if (attempt >= 3 || cancelled) {
+                                            // Genuinely could not get a verdict on this one candidate even after
+                                            // retrying with a moment to let memory free up — note it and move on
+                                            // rather than spinning on it forever; see memoryLimited's own comment.
+                                            memoryLimited.set(true)
+                                            ok = false
+                                            break@oomRetry
+                                        }
+                                        System.gc()
+                                        try {
+                                            Thread.sleep(60L * attempt)
+                                        } catch (ie: InterruptedException) {
+                                            ok = false
+                                            break@oomRetry
+                                        }
+                                    } catch (e: Exception) {
+                                        ok = false
+                                        break@oomRetry
                                     }
-                                } catch (e: Exception) {
-                                    false
                                 }
                                 localTried++
                                 val now = System.nanoTime()
@@ -520,6 +598,10 @@ object PasswordRecovery {
             return when {
                 found.get() != null -> Result(found.get(), finalTried, elapsed)
                 cancelled -> Result(null, finalTried, elapsed, "cancelled")
+                // At least one candidate never got a real verdict (see memoryLimited's comment above) — this is
+                // not the same claim as "exhausted" (every candidate tried and ruled out), so it gets its own
+                // result rather than quietly being folded into that one.
+                memoryLimited.get() -> Result(null, finalTried, elapsed, "low_memory")
                 else -> Result(null, finalTried, elapsed, "exhausted")
             }
         }

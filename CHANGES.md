@@ -14,6 +14,15 @@
   New / Fixes / Changes); if you skipped builds you see each of them. A release shows its description and its section of
   CHANGES.md. Buttons: GitHub (opens the release page) and Download.
 - The update check reads the normal GitHub pages first, so it works on shared networks where the GitHub API limit is already used up; the API (with your GitHub login when you have one) is only the fallback.
+- Fix: ZIP password recovery could reject the correct password on a large (around 1GB+) password-protected archive even
+  when the password was typed in directly, while a small archive worked fine. Two separate bugs caused this: (1) the
+  quick pre-check this uses for most ZIP entries assumed every archiver reliably fills in one particular header field for
+  large, streamed entries, which is not true of every ZIP tool, so that check could fail for the right password 100% of
+  the time on such an entry; (2) the final confirmation treated a stored checksum of 0 as a mismatch instead of the "not
+  recorded" placeholder it actually is for some entries. Both now fall back correctly instead of reporting "wrong
+  password". Also hardened against the device running low on memory partway through a large check (now retried, and
+  reported honestly as "not every password could be tested" instead of a false "not found") and a one-off read error is
+  now retried once instead of being treated as a wrong password.
 
 # Changes (v0.26)
 - Builds and releases now run on GitHub Actions: "Build Filezy CI" (compile check), "Build Filezy" (APK as a download) and

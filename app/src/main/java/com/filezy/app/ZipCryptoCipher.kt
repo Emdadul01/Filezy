@@ -97,12 +97,32 @@ class ZipCryptoCipher private constructor(private val encryptionHeader: ByteArra
                     val compMethod = (fixed[8].toInt() and 0xFF) or ((fixed[9].toInt() and 0xFF) shl 8)
 
                     // method 99 is WinZip's marker for "actually AES, see the extra field" — not ZipCrypto.
-                    if (!isEncrypted || compMethod == 99) return null
+                    //
+                    // A data-descriptor entry (bit 3: its CRC/sizes are deferred to a record written AFTER the
+                    // compressed data, because the writer didn't know them yet when it wrote this header) is
+                    // skipped here too, and for the same reason AES is: this quick check cannot be trusted for it.
+                    // Per the ZIP spec, when bit 3 is set the check byte should come from the high byte of the
+                    // file's last-modified TIME instead of the CRC. That convention relies on the archiver deriving
+                    // the encrypted header's check byte from the exact same time value it separately writes into
+                    // the header's own time field — real archivers are not all consistent about that for a
+                    // streamed write (the write mode a tool reaches for specifically when it cannot buffer the
+                    // whole compressed output first just to learn its final size, i.e. for large files), and
+                    // John the Ripper's own zip2john does not blindly trust it either: by default it still checks
+                    // against the CRC byte even with bit 3 set, and only switches to the time byte for archives
+                    // carrying a specific Info-ZIP Unix extra field. When an archiver's check byte and its stored
+                    // time field disagree, this check rejects EVERY candidate — the correct password included —
+                    // 100% of the time for that entry, and confirmFull() (the only check that can actually confirm
+                    // a password) is never even reached. That is the large-file symptom this was written to fix
+                    // ("works for a 100MB archive, the exact right password is rejected for a 1GB one"): bigger
+                    // files are exactly the ones more likely to hit a tool's streamed/data-descriptor path in the
+                    // first place. Falling back to confirmFull() for every candidate on such an entry is exactly
+                    // what already happens for AES, for the same reason: no shortcut here can be fully trusted,
+                    // but confirmFull() alone is still completely correct, just slower.
+                    if (!isEncrypted || compMethod == 99 || usesDataDescriptor) return null
 
-                    // high byte of the (little-endian) mod-file-time field, and of the CRC-32 field.
-                    val modTimeHighByte = fixed[11]
-                    val crcHighByte = fixed[17]
-                    val target = if (usesDataDescriptor) modTimeHighByte else crcHighByte
+                    // high byte of the (little-endian) CRC-32 field; see the comment above for why the
+                    // data-descriptor branch of this classic check (the file-time byte) is not used at all here.
+                    val target = fixed[17]
 
                     val fileNameLen = (fixed[26].toInt() and 0xFF) or ((fixed[27].toInt() and 0xFF) shl 8)
                     val extraLen = (fixed[28].toInt() and 0xFF) or ((fixed[29].toInt() and 0xFF) shl 8)

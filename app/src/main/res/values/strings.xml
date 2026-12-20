@@ -843,6 +843,7 @@
     <string name="pwd_extract_now">Extract now</string>
     <string name="pwd_not_found_title">Not found</string>
     <string name="pwd_not_found_message">No password matched in the range you chose (%1$s tried in %2$s).</string>
+    <string name="pwd_low_memory_message">The device ran low on memory while checking this archive (large files need more memory to verify), so not every password could be tested (%1$s tried in %2$s). Close other apps to free up memory and try again.</string>
     <string name="pwd_select_charset">Choose at least one character set, or fill in a hint for every character position</string>
     <string name="pwd_bad_length">Min length must be 1 or more, and not greater than max length</string>
     <string name="pwd_bad_archive">Could not test this archive</string>
