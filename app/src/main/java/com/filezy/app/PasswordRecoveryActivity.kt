@@ -488,7 +488,7 @@ class PasswordRecoveryActivity : AppCompatActivity() {
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
             }
-            else -> showNotFound(result.tried, result.elapsedMs, result.error)
+            else -> showNotFound(result.tried, result.elapsedMs, result.error, result.diagnostic)
         }
     }
 
@@ -506,13 +506,29 @@ class PasswordRecoveryActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showNotFound(tried: Long, elapsedMs: Long, error: String?) {
+    private fun showNotFound(tried: Long, elapsedMs: Long, error: String?, diagnostic: String? = null) {
         backToOptions()
-        MaterialAlertDialogBuilder(this)
+        val base = getString(R.string.pwd_not_found_message, PasswordRecovery.readable(tried), formatDuration(elapsedMs))
+        val builder = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pwd_not_found_title)
-            .setMessage(getString(R.string.pwd_not_found_message, PasswordRecovery.readable(tried), formatDuration(elapsedMs)))
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+        if (diagnostic != null) {
+            // Only ever present for a handful of candidates (see DIAGNOSE_MAX in PasswordRecoveryEngine.kt) — almost
+            // always someone testing one password they are sure is right. Showing "not found" alone here, with no
+            // way to see what the app actually did with that exact password against the real archive, is the
+            // complaint that keeps coming back; this gives something concrete to check, or to send along.
+            builder.setMessage(base + "\n\n" + getString(R.string.pwd_diagnostic_hint))
+            builder.setNeutralButton(R.string.pwd_copy_diagnostic) { _, _ -> copyDiagnostic(diagnostic) }
+        } else {
+            builder.setMessage(base)
+        }
+        builder.show()
+    }
+
+    private fun copyDiagnostic(diagnostic: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("diagnostic", diagnostic))
+        Toast.makeText(this, R.string.pwd_diagnostic_copied, Toast.LENGTH_SHORT).show()
     }
 
     private fun showFound(password: String, tried: Long, elapsedMs: Long) {

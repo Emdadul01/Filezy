@@ -840,6 +840,9 @@
     <string name="pwd_tried_summary">Tried %1$s passwords in %2$s.</string>
     <string name="pwd_copy">Copy</string>
     <string name="pwd_copied">Password copied</string>
+    <string name="pwd_copy_diagnostic">Copy details</string>
+    <string name="pwd_diagnostic_copied">Details copied</string>
+    <string name="pwd_diagnostic_hint">Since only a few passwords were tried, Filezy checked each one in detail — tap \"Copy details\" to see exactly what happened with each, or to share it if you need help.</string>
     <string name="pwd_extract_now">Extract now</string>
     <string name="pwd_not_found_title">Not found</string>
     <string name="pwd_not_found_message">No password matched in the range you chose (%1$s tried in %2$s).</string>

@@ -23,6 +23,11 @@
   password". Also hardened against the device running low on memory partway through a large check (now retried, and
   reported honestly as "not every password could be tested" instead of a false "not found") and a one-off read error is
   now retried once instead of being treated as a wrong password.
+- New: if a SMALL password search (25 candidates or fewer — e.g. a password typed in fully via hints) still ends in
+  "Not found", the dialog now has a "Copy details" button with a step-by-step report of exactly what Filezy did with
+  each candidate against the real archive (entry size/compression/encryption, whether the quick check applied, the
+  decompressed size and checksum it computed, or the exact error if one was thrown). This is for sending back when a
+  password you are sure is correct still gets rejected, so the exact point of failure can be found instead of guessed.
 
 # Changes (v0.26)
 - Builds and releases now run on GitHub Actions: "Build Filezy CI" (compile check), "Build Filezy" (APK as a download) and

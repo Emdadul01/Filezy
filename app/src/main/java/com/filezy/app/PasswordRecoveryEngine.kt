@@ -210,7 +210,18 @@ object PasswordRecovery {
 
     class Progress(val tried: Long, val total: Long, val lastTried: String, val perSecond: Double, val elapsedMs: Long)
 
-    class Result(val password: String?, val tried: Long, val elapsedMs: Long, val error: String? = null)
+    class Result(
+        val password: String?,
+        val tried: Long,
+        val elapsedMs: Long,
+        val error: String? = null,
+        // Filled in only for a small search (see DIAGNOSE_MAX below) that still came back "not found" — a
+        // step-by-step account of exactly what happened to every candidate that was actually tried, so a report
+        // of "I typed in the real password and it still says wrong" can be checked against real values from the
+        // real archive instead of guessed at blind. Long/huge searches never fill this in: it would be both
+        // meaningless (which one of a million candidates would it even single out) and expensive to collect.
+        val diagnostic: String? = null
+    )
 
     /** Why a password could not even be tested. Shown once, before any worker thread starts. */
     class UnsupportedArchiveForRecovery(msg: String) : Exception(msg)
@@ -218,6 +229,9 @@ object PasswordRecovery {
     class Runner(private val archive: File, private val context: Context? = null) {
         companion object {
             private const val TAG = "FilezyJohn"
+
+            /** A search this small or smaller gets a full diagnostic instead of just "not found" if it fails. */
+            private const val DIAGNOSE_MAX = 25L
         }
 
         @Volatile
@@ -332,6 +346,77 @@ object PasswordRecovery {
             // authenticated cleanly" instead of a CRC it cannot populate either.
             if (header.crc == 0L && header.uncompressedSize > 0L) return bytesRead == header.uncompressedSize
             return crc.value == header.crc
+        }
+
+        /**
+         * Runs every candidate in [source] (at most [DIAGNOSE_MAX] of them — this is only ever called for a search
+         * that small) through the exact same two steps [run] uses, one at a time, writing down exactly what
+         * happened at each one instead of only true/false. This exists for one situation: someone typed in (via
+         * hints, or a 1-2 word charset/length range) the password they are sure is correct, Filezy still says
+         * "not found", and neither of us can tell why without seeing real values from their real archive. Opens
+         * its own [ZipFile] rather than reusing a worker's, since this only ever runs after every worker's already
+         * closed its own in run()'s `finally`.
+         */
+        private fun diagnose(header: FileHeader, fastCheck: ZipCryptoCipher?, source: Source): String {
+            val sb = StringBuilder()
+            sb.append("Entry checked: ").append(header.fileName).append('\n')
+            sb.append("Compression: ").append(header.compressionMethod).append('\n')
+            sb.append("Encryption: ").append(header.encryptionMethod).append('\n')
+            sb.append("Compressed size: ").append(header.compressedSize).append(" bytes\n")
+            sb.append("Uncompressed size: ").append(header.uncompressedSize).append(" bytes\n")
+            sb.append("Stored CRC-32: ").append(String.format("%08x", header.crc))
+            if (header.crc == 0L && header.uncompressedSize > 0L) sb.append(" (0 — treated as \"not recorded\", see below)")
+            sb.append('\n')
+            sb.append("Quick check usable for this entry: ").append(fastCheck != null).append('\n')
+            sb.append('\n')
+
+            val zf = try {
+                ZipFile(archive)
+            } catch (e: Exception) {
+                return sb.append("Could not reopen the archive to check: ").append(e.message).toString()
+            }
+            try {
+                val buf = ByteArray(64 * 1024)
+                val crc = CRC32()
+                val n = source.total.coerceAtMost(DIAGNOSE_MAX)
+                for (i in 0 until n) {
+                    val candidate = source.at(i)
+                    sb.append("Candidate \"").append(candidate).append("\": ")
+                    if (fastCheck != null) {
+                        val quickPass = try {
+                            fastCheck.matches(candidate)
+                        } catch (e: Exception) {
+                            sb.append("quick check threw ").append(e.javaClass.simpleName).append(" — ").append(e.message).append('\n')
+                            continue
+                        }
+                        sb.append("quick check ").append(if (quickPass) "passed" else "rejected it")
+                        if (!quickPass) {
+                            sb.append('\n')
+                            continue
+                        }
+                        sb.append(", ")
+                    }
+                    try {
+                        val bytesRead = decompressAndCrc(zf, header, candidate, buf, crc)
+                        sb.append("decompressed ").append(bytesRead).append(" bytes (expected ")
+                            .append(header.uncompressedSize).append("), computed CRC-32 ")
+                            .append(String.format("%08x", crc.value))
+                        val accepted = if (header.encryptionMethod == EncryptionMethod.AES) true
+                        else if (header.crc == 0L && header.uncompressedSize > 0L) bytesRead == header.uncompressedSize
+                        else crc.value == header.crc
+                        sb.append(" — ").append(if (accepted) "ACCEPTED as the password" else "rejected (did not match)")
+                    } catch (e: Exception) {
+                        sb.append("full check threw ").append(e.javaClass.simpleName).append(" — ").append(e.message)
+                    }
+                    sb.append('\n')
+                }
+            } finally {
+                try {
+                    zf.close()
+                } catch (e: Exception) {
+                }
+            }
+            return sb.toString()
         }
 
         /**
@@ -595,14 +680,25 @@ object PasswordRecovery {
             ticker.interrupt()
             val elapsed = System.currentTimeMillis() - start
             val finalTried = tried.get()
+            // A small search (see DIAGNOSE_MAX) that still failed is almost always someone testing one specific
+            // password they believe is correct (typed in full via hints, or a charset/length range that only
+            // spans a handful of combinations) — exactly the case where "not found" with no further explanation
+            // is least acceptable, and where re-running it once more with every step written down costs nothing.
+            val diag = if (found.get() == null && !cancelled && source.total in 1..DIAGNOSE_MAX) {
+                try {
+                    diagnose(header, fastCheck, source)
+                } catch (e: Exception) {
+                    "Could not build a diagnostic: " + (e.message ?: e.javaClass.simpleName)
+                }
+            } else null
             return when {
                 found.get() != null -> Result(found.get(), finalTried, elapsed)
                 cancelled -> Result(null, finalTried, elapsed, "cancelled")
                 // At least one candidate never got a real verdict (see memoryLimited's comment above) — this is
                 // not the same claim as "exhausted" (every candidate tried and ruled out), so it gets its own
                 // result rather than quietly being folded into that one.
-                memoryLimited.get() -> Result(null, finalTried, elapsed, "low_memory")
-                else -> Result(null, finalTried, elapsed, "exhausted")
+                memoryLimited.get() -> Result(null, finalTried, elapsed, "low_memory", diag)
+                else -> Result(null, finalTried, elapsed, "exhausted", diag)
             }
         }
     }
