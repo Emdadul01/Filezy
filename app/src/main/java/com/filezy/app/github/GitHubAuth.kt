@@ -13,7 +13,7 @@ import java.net.URLEncoder
 object GitHubAuth {
 
     /** Optional: put your OAuth App Client ID here to skip asking for it in the app. */
-    const val DEFAULT_CLIENT_ID = "Ov23ctvdPHFuJj2i8dux"
+    const val DEFAULT_CLIENT_ID = "Ov23liqseFyapWbYwQdY"
 
     class DeviceCode(
         val deviceCode: String,
