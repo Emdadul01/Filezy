@@ -1,4 +1,5 @@
 # Changes (v1.1)
+- Changes: new private signing key. Uninstall the old app once before installing.
 - New: CI builds are numbered 1.1-dev1, 1.1-dev2 and so on.
 - Fix: search bar opens smoothly from the search icon, and faster app start.
 - New: sliding theme switch, theme fade and more animations.

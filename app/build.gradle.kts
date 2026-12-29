@@ -18,31 +18,28 @@ android {
         versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.0"
     }
 
-    // Fixed signing key (committed on purpose): every build is signed with the SAME key,
-    // so a new APK updates the installed app without uninstalling it first.
+    // The signing key is NOT in the repository. The workflows decode it from GitHub Secrets and pass these variables.
+    // Without them (local build, pull request from a fork) a normal debug key is used.
+    val keystore = System.getenv("FILEZY_KEYSTORE")
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("filezy-debug.keystore")
-            storePassword = "android"
+        if (keystore != null) create("fixed") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("FILEZY_STORE_PASSWORD")
             keyAlias = "filezy"
-            keyPassword = "android"
-        }
-        create("fixed") {
-            storeFile = file("filezy-debug.keystore")
-            storePassword = "android"
-            keyAlias = "filezy"
-            keyPassword = "android"
+            keyPassword = System.getenv("FILEZY_STORE_PASSWORD")
         }
     }
 
     buildTypes {
+        val signer = signingConfigs.getByName(if (keystore != null) "fixed" else "debug")
         debug {
             // CI builds are debug builds; not debuggable = much faster app start
             isDebuggable = false
+            signingConfig = signer
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("fixed")
+            signingConfig = signer
         }
     }
     compileOptions {
