@@ -40,8 +40,8 @@ object UpdateSheet {
         fun dp(v: Int): Int = (v * density).toInt()
         val onSurface: Int = MaterialColors.getColor(a, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
         val primary: Int = MaterialColors.getColor(a, androidx.appcompat.R.attr.colorPrimary, Color.rgb(85, 69, 200))
-        val tile: Int = MaterialColors.getColor(a, R.attr.fzTile, Color.argb(40, 128, 128, 128))
-        val divider: Int = MaterialColors.getColor(a, R.attr.fzDivider, Color.argb(70, 128, 128, 128))
+        val tile: Int = androidx.core.content.ContextCompat.getColor(a, R.color.fz_soft)
+        val divider: Int = androidx.core.content.ContextCompat.getColor(a, R.color.fz_line)
         val muted: Int = ColorUtils.setAlphaComponent(onSurface, 150)
     }
 

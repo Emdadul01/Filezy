@@ -1,3 +1,17 @@
+# Changes (v1.0)
+- File size now shows under the name in the Compact list too.
+- Information: a small unit pill on the Size line (Auto, Bytes, KB, MB, GB); the choice is remembered.
+- New app icon (Obsidian Gold): a sharp vector adaptive icon, with a themed icon for Android 13+.
+- Completely new design: one flat look (no gradients) with a light and a dark version, Manrope for the interface and
+  JetBrains Mono for paths and file details.
+- The old interface styles (Calm, Bold, Pro, ZArchiver) and the "Interface style", "Toolbar color", "Folder color" and
+  floating button settings are removed.
+- New bottom bar: Home, Files, Create (+), Transfer, Tools.
+- New Home screen: storage card, file type categories and recent files.
+- New Files screen: type chips, path bar, folder tiles and file cards; new selection bar and file actions sheet.
+- New archive is now a full screen. New Transfer and Tools screens.
+- Restyled Settings (with a System / Light / Dark switch), Junk cleaner, APK manager and the text editor bars.
+
 # Changes (v0.27)
 - Updates from GitHub (Settings > Updates): Filezy checks for a newer version when it opens (at most every 6 hours, can be
   switched off) and has "Check for updates now". Update type: Release (GitHub Releases) or CI (the newest build of
@@ -23,11 +37,6 @@
   password". Also hardened against the device running low on memory partway through a large check (now retried, and
   reported honestly as "not every password could be tested" instead of a false "not found") and a one-off read error is
   now retried once instead of being treated as a wrong password.
-- New: if a SMALL password search (25 candidates or fewer — e.g. a password typed in fully via hints) still ends in
-  "Not found", the dialog now has a "Copy details" button with a step-by-step report of exactly what Filezy did with
-  each candidate against the real archive (entry size/compression/encryption, whether the quick check applied, the
-  decompressed size and checksum it computed, or the exact error if one was thrown). This is for sending back when a
-  password you are sure is correct still gets rejected, so the exact point of failure can be found instead of guessed.
 
 # Changes (v0.26)
 - Builds and releases now run on GitHub Actions: "Build Filezy CI" (compile check), "Build Filezy" (APK as a download) and

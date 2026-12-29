@@ -80,7 +80,7 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <TextView
+            <TextView android:stateListAnimator="@animator/fz_press"
                 android:id="@+id/wdItems"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

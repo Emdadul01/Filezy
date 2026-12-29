@@ -139,8 +139,8 @@
     <HorizontalScrollView
         android:id="@+id/symbolScroll"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:background="?attr/colorSurface"
+        android:layout_height="44dp"
+        android:background="@color/fz_soft"
         android:overScrollMode="never"
         android:scrollbars="none">
 
@@ -160,6 +160,7 @@
         android:maxLines="1"
         android:paddingHorizontal="12dp"
         android:paddingVertical="6dp"
-        android:textColor="?android:attr/textColorSecondary"
-        android:textSize="12sp" />
+        android:fontFamily="@font/mono"
+        android:textColor="@color/fz_muted"
+        android:textSize="11sp" />
 </LinearLayout>

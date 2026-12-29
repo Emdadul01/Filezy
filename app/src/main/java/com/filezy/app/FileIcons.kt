@@ -39,20 +39,18 @@ object FileIcons {
         clearGlide(icon)
         if (icon.scaleType != ImageView.ScaleType.FIT_CENTER) icon.scaleType = ImageView.ScaleType.FIT_CENTER
         if (icon.colorFilter != null) icon.clearColorFilter()
-        val zar = prefs.uiStyle == ZarStyle.ID
         if (e.isDir) {
             val pkg = if (prefs.appFolderIcons) PkgFolders.packageOf(e.path) else null
             if (pkg != null && !PkgFolders.isMissing(pkg)) {
-                bindAppFolder(icon, e, pkg, zar, onExtra)
+                bindAppFolder(icon, e, pkg, onExtra)
                 return
             }
-            if (zar) icon.setImageDrawable(ZarIcons.folder(icon.context, e.name)) else icon.setImageResource(folderRes(e.name))
+            icon.setImageResource(folderRes(e.name))
             return
         }
 
         val cat = FileTypes.of(e)
-        val base: android.graphics.drawable.Drawable =
-            if (zar) ZarIcons.file(icon.context, e.ext) else ExtIconDrawable(e.ext, FileTypes.color(cat), prefs.uiStyle == 1)
+        val base: Drawable = ExtIconDrawable.of(icon.context, e.ext, cat)
         icon.setImageDrawable(base)
         if (prefs.archiveLockIcons && cat == FileTypes.ARCHIVE && ArcLock.applies(e)) bindLock(icon, e, base)
 
@@ -79,11 +77,11 @@ object FileIcons {
     }
 
     /** A folder named after an installed app: the app icon sits on the folder, the app name goes under its name ([onExtra]). */
-    private fun bindAppFolder(icon: ImageView, e: FileEntry, pkg: String, zar: Boolean, onExtra: ((String) -> Unit)?) {
+    private fun bindAppFolder(icon: ImageView, e: FileEntry, pkg: String, onExtra: ((String) -> Unit)?) {
         val ctx = icon.context
         val key = PkgFolders.key(pkg)
         val cached = IconLoader.cached(key)
-        icon.setImageDrawable(appFolder(ctx, e.name, zar, cached))
+        icon.setImageDrawable(appFolder(ctx, e.name, cached))
         if (cached != null) {
             IconLoader.extraOf(key)?.let { onExtra?.invoke(it) }
             return
@@ -92,17 +90,16 @@ object FileIcons {
         val path = e.path
         IconLoader.load(key, { PkgFolders.produce(appCtx, pkg) }, { icon.tag == path }) { bmp ->
             if (bmp != null && icon.tag == path) {
-                icon.setImageDrawable(appFolder(icon.context, e.name, zar, bmp))
+                icon.setImageDrawable(appFolder(icon.context, e.name, bmp))
                 IconLoader.extraOf(key)?.let { onExtra?.invoke(it) }
             }
         }
     }
 
-    /** The yellow folder (any style) with the app icon on it, drawn where ZArchiver draws its folder badges. */
-    private fun appFolder(ctx: Context, name: String, zar: Boolean, appIcon: Bitmap?): Drawable {
-        val res = if (zar) R.drawable.za_fsn_folder else folderRes(name)
-        val base = ResourcesCompat.getDrawable(ctx.resources, res, ctx.theme) ?: ColorDrawable(Color.TRANSPARENT)
-        return ZarIconDrawable(base, if (appIcon == null) null else BitmapDrawable(ctx.resources, appIcon))
+    /** The folder with the app icon on its corner. */
+    private fun appFolder(ctx: Context, name: String, appIcon: Bitmap?): Drawable {
+        val base = ResourcesCompat.getDrawable(ctx.resources, folderRes(name), ctx.theme) ?: ColorDrawable(Color.TRANSPARENT)
+        return BadgedDrawable(base, if (appIcon == null) null else BitmapDrawable(ctx.resources, appIcon))
     }
 
     /** Puts a padlock on a password-protected archive; the check runs in the background and is remembered. */

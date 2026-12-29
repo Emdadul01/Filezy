@@ -54,12 +54,7 @@ class Prefs(context: Context) {
     var archiveFolder by strPref("archive_folder", "")
 
     // ---- Interface
-    var uiStyle by intPref("ui_style", 3)               // interface style: 0 Calm, 1 Bold, 2 Pro, 3 ZArchiver
     var themeMode by intPref("theme_mode", 0)           // 0 system, 1 light, 2 dark
-    var toolbarColor by intPref("toolbar_color", 0)
-    var folderColor by intPref("folder_color", 0)
-    var fabEnabled by boolPref("fab", true)
-    var fabTransparent by boolPref("fab_transparent", false)
     var itemSize by intPref("item_size", 1)
     var fontSize by intPref("font_size", 1)
     var animations by boolPref("animations", true)
@@ -67,10 +62,11 @@ class Prefs(context: Context) {
     // ---- File list
     var sortMode by intPref("sort", 0)
     var sortDesc by boolPref("sort_desc", false)
-    var showUpEntry by boolPref("up", true)
+    var showUpEntry by boolPref("up", false)
     var showHidden by boolPref("hidden", false)
     var listMode by intPref("list_mode", 0)             // 0 detailed, 1 compact, 2 grid
     var showSize by boolPref("show_size", true)
+    var sizeUnit by intPref("size_unit", 0)             // Information dialogs: 0 auto, 1 bytes, 2 KB, 3 MB, 4 GB
     var showDate by boolPref("show_date", true)
     var showTime by boolPref("show_time", false)
     var thumbImages by boolPref("thumb_images", true)

@@ -1,7 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#1565C0</color>
-    <color name="primary_dark">#0D47A1</color>
-    <color name="accent">#1E88E5</color>
-    <color name="white">#FFFFFF</color>
+    <color name="fz_bg">#F6F6F3</color>
+    <color name="fz_surface">#FFFFFF</color>
+    <color name="fz_ink">#17181B</color>
+    <color name="fz_hero">#17181C</color>
+    <color name="fz_on_hero">#FEFEFE</color>
+    <color name="fz_muted">#6C6F76</color>
+    <color name="fz_line">#E5E5E0</color>
+    <color name="fz_soft">#EDEDE8</color>
+    <color name="fz_accent">#E5480C</color>
+    <color name="fz_accent_soft">#FCE9E0</color>
+    <color name="fz_hero_muted">#A4A7AF</color>
+    <color name="fz_hero_line">#34363C</color>
+    <color name="fz_on_accent">#FFFFFF</color>
+    <color name="fz_folder">#F0AE2B</color>
+    <color name="fz_folder_back">#D69316</color>
+    <color name="fz_img">#14835A</color>
+    <color name="fz_vid">#C2306B</color>
+    <color name="fz_aud">#2F62D9</color>
+    <color name="fz_doc">#0E7490</color>
+    <color name="fz_apk">#4D7C0F</color>
+    <color name="fz_arc">#6D4AC2</color>
+    <color name="fz_other">#80838A</color>
+    <color name="fz_bar_photos">#3FB984</color>
+    <color name="fz_bar_video">#E86A9C</color>
+    <color name="fz_bar_audio">#5E8CF0</color>
+    <color name="fz_bar_other">#F0AE2B</color>
+    <color name="fz_dock_delete">#FF8A5C</color>
 </resources>

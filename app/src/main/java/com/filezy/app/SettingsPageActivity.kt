@@ -26,7 +26,6 @@ class SettingsPageActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         setContentView(R.layout.activity_settings_page)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -45,6 +44,8 @@ class SettingsPageActivity : AppCompatActivity() {
             }
             container.addView(row)
         }
+        container.clipToOutline = true
+        container.getChildAt(container.childCount - 1)?.findViewById<View>(R.id.prefDivider)?.visibility = View.GONE
     }
 
     private fun bindSwitch(row: View, pref: SwitchPref) {

@@ -68,7 +68,6 @@ class DriveBackupActivity : AppCompatActivity(), DriveBackupRunner.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         setContentView(R.layout.activity_drive_backup)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)

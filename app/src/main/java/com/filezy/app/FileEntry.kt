@@ -1,6 +1,5 @@
 package com.filezy.app
 
-import android.graphics.Color
 import java.io.File
 
 data class FileEntry(
@@ -90,6 +89,19 @@ object FileTypes {
         }
     }
 
+    private val packed = setOf("zip", "7z", "rar", "tar", "gz", "bz2", "xz", "tgz", "tbz", "tbz2", "txz", "jar", "zipx")
+
+    /** The category from a file name's extension alone (for lists where opening every file would be too slow). */
+    fun ofExtension(x: String): Int = when {
+        x == "apk" -> APK
+        x in image -> IMAGE
+        x in video -> VIDEO
+        x in audio -> AUDIO
+        x in doc -> DOC
+        x in packed -> ARCHIVE
+        else -> OTHER
+    }
+
     fun of(e: FileEntry): Int {
         if (e.isDir) return OTHER
         val x = e.ext
@@ -103,16 +115,4 @@ object FileTypes {
             else -> OTHER
         }
     }
-
-    fun color(cat: Int): Int = Color.parseColor(
-        when (cat) {
-            ARCHIVE -> "#F57C00"
-            IMAGE -> "#43A047"
-            VIDEO -> "#E53935"
-            AUDIO -> "#8E24AA"
-            APK -> "#7CB342"
-            DOC -> "#1E88E5"
-            else -> "#78909C"
-        }
-    )
 }

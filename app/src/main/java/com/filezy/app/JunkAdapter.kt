@@ -16,6 +16,11 @@ class JunkAdapter(
     private var rows: List<Any> = emptyList()
 
     fun rebuild() {
+        refreshRows()
+        notifyDataSetChanged()
+    }
+
+    private fun refreshRows() {
         val list = ArrayList<Any>()
         for (c in cats) {
             if (c.items.isEmpty()) continue
@@ -23,7 +28,6 @@ class JunkAdapter(
             if (c.expanded) list.addAll(c.items)
         }
         rows = list
-        notifyDataSetChanged()
     }
 
     class HeaderVH(v: View) : RecyclerView.ViewHolder(v) {
@@ -62,15 +66,21 @@ class JunkAdapter(
                 Formatter.formatShortFileSize(ctx, row.items.sumOf { it.size })
             )
             holder.check.setOnCheckedChangeListener(null)
-            holder.check.isChecked = row.items.all { it.checked }
+            // ticked while at least one file in the category is selected
+            holder.check.isChecked = row.items.any { it.checked }
             holder.check.setOnCheckedChangeListener { _, checked ->
                 row.items.forEach { it.checked = checked }
                 holder.itemView.post { rebuild() }
                 onChange()
             }
             holder.itemView.setOnClickListener {
+                // insert / remove just the files so they slide open and closed
+                val at = holder.bindingAdapterPosition
+                if (at == RecyclerView.NO_POSITION) return@setOnClickListener
                 row.expanded = !row.expanded
-                rebuild()
+                refreshRows()
+                if (row.expanded) notifyItemRangeInserted(at + 1, row.items.size)
+                else notifyItemRangeRemoved(at + 1, row.items.size)
             }
         } else if (holder is ItemVH && row is JunkItem) {
             val ctx = holder.itemView.context
@@ -80,6 +90,9 @@ class JunkAdapter(
             holder.check.isChecked = row.checked
             holder.check.setOnCheckedChangeListener { _, checked ->
                 row.checked = checked
+                // keep the category checkbox in step with its files
+                val header = rows.indexOfFirst { it is JunkCategory && it.id == row.category }
+                if (header >= 0) notifyItemChanged(header)
                 onChange()
             }
             holder.itemView.setOnClickListener { holder.check.toggle() }

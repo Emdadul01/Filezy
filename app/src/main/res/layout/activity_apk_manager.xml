@@ -1,47 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        style="@style/Widget.Filezy.Toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize" />
+    <com.google.android.material.appbar.MaterialToolbar android:id="@+id/toolbar" style="@style/Widget.Filezy.Toolbar" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize" />
 
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/apkTabs"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        app:tabMode="fixed"
-        app:tabGravity="fill"
-        app:tabIndicatorColor="?attr/colorPrimary"
-        app:tabSelectedTextColor="?attr/colorPrimary"
-        app:tabTextColor="?android:attr/textColorSecondary" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginHorizontal="18dp" android:background="@drawable/bg_seg" android:padding="3dp">
 
-    <TextView
-        android:id="@+id/apkStatus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="6dp"
-        android:textColor="?android:attr/textColorSecondary"
-        android:textSize="12sp" />
+        <com.google.android.material.tabs.TabLayout android:id="@+id/apkTabs" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent" app:tabBackground="@android:color/transparent" app:tabIndicator="@drawable/bg_seg_on" app:tabIndicatorColor="@android:color/transparent" app:tabIndicatorGravity="stretch" app:tabIndicatorAnimationDuration="280" app:tabIndicatorAnimationMode="elastic" app:tabGravity="fill" app:tabMode="fixed" app:tabRippleColor="@android:color/transparent" app:tabSelectedTextColor="@color/fz_ink" app:tabTextAppearance="@style/TextAppearance.Filezy.Tab" app:tabTextColor="@color/fz_muted" />
+    </FrameLayout>
 
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/apkSwipe"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+    <TextView android:id="@+id/apkStatus" style="@style/Fz.Meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingVertical="8dp" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/apkList"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/apkSwipe" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/apkList" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="16dp" app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 </LinearLayout>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fz_bg">#101113</color>
+    <color name="fz_surface">#1A1C1F</color>
+    <color name="fz_ink">#F1F1ED</color>
+    <color name="fz_hero">#222429</color>
+    <color name="fz_on_hero">#FEFEFE</color>
+    <color name="fz_muted">#9B9EA6</color>
+    <color name="fz_line">#2C2F35</color>
+    <color name="fz_soft">#26282D</color>
+    <color name="fz_accent">#E5480C</color>
+    <color name="fz_accent_soft">#3A2116</color>
+    <color name="fz_hero_muted">#A4A7AF</color>
+    <color name="fz_hero_line">#363941</color>
+</resources>

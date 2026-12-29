@@ -1,50 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:foreground="?attr/selectableItemBackground"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="14dp">
+    <LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:foreground="?attr/selectableItemBackground" android:minHeight="60dp" android:paddingHorizontal="16dp" android:paddingVertical="13dp">
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+        <ImageView android:id="@+id/prefIcon" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="12dp" android:background="@drawable/bg_pill" android:padding="9dp" android:importantForAccessibility="no" android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/prefTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textSize="16sp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/prefSummary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="13sp" />
+            <TextView android:id="@+id/prefTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_ink" android:textSize="15sp" android:textStyle="bold" />
+
+            <TextView android:id="@+id/prefSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="@color/fz_muted" android:textSize="12sp" />
         </LinearLayout>
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/prefSwitch"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:visibility="gone" />
+        <androidx.appcompat.widget.SwitchCompat android:id="@+id/prefSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:visibility="gone" />
+
+        <ImageView android:id="@+id/prefChevron" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginStart="8dp" android:src="@drawable/ic_chevron" app:tint="@color/fz_muted" android:importantForAccessibility="no" android:visibility="gone" />
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?android:attr/listDivider" />
+    <View android:id="@+id/prefDivider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="16dp" android:background="@color/fz_line" />
 </LinearLayout>

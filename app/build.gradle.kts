@@ -14,8 +14,8 @@ android {
         // GitHub workflows (.github/actions/setup-filezy) set these from CHANGES.md and the clock, the same way in
         // CI, Build Filezy and Make Release, so any newer build installs over an older one. Fallbacks are for local builds.
         versionCode = System.getenv("FILEZY_VERSION_CODE")?.toIntOrNull()
-            ?: (10 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0))
-        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "0.27"
+            ?: (System.currentTimeMillis() / 60000L).toInt()
+        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.0"
     }
 
     // Fixed signing key (committed on purpose): every build is signed with the SAME key,

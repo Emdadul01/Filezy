@@ -2,11 +2,6 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_compress"
-        android:icon="@drawable/ic_archive"
-        android:title="@string/compress"
-        app:showAsAction="ifRoom" />
-    <item
         android:id="@+id/action_select_all"
         android:title="@string/select_all"
         app:showAsAction="ifRoom" />

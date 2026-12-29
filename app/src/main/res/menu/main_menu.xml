@@ -8,6 +8,11 @@
         app:actionViewClass="androidx.appcompat.widget.SearchView"
         app:showAsAction="ifRoom|collapseActionView" />
     <item
+        android:id="@+id/action_view_mode"
+        android:icon="@drawable/ic_view_mode"
+        android:title="@string/view_mode"
+        app:showAsAction="ifRoom" />
+    <item
         android:id="@+id/action_new_folder"
         android:title="@string/menu_new_folder"
         app:showAsAction="never" />

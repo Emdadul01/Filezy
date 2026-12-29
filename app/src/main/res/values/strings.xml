@@ -840,9 +840,6 @@
     <string name="pwd_tried_summary">Tried %1$s passwords in %2$s.</string>
     <string name="pwd_copy">Copy</string>
     <string name="pwd_copied">Password copied</string>
-    <string name="pwd_copy_diagnostic">Copy details</string>
-    <string name="pwd_diagnostic_copied">Details copied</string>
-    <string name="pwd_diagnostic_hint">Since only a few passwords were tried, Filezy checked each one in detail — tap \"Copy details\" to see exactly what happened with each, or to share it if you need help.</string>
     <string name="pwd_extract_now">Extract now</string>
     <string name="pwd_not_found_title">Not found</string>
     <string name="pwd_not_found_message">No password matched in the range you chose (%1$s tried in %2$s).</string>
@@ -958,36 +955,9 @@
     <string name="apk_hint_namespace">Root can not see this folder. In your root manager (Magisk / KernelSU) give Filezy root and turn on the global mount namespace for it, then try again.</string>
 
     <!-- ZArchiver interface style -->
-    <string name="zar_search_hint">Search</string>
-    <string name="zar_view">View</string>
-    <string name="zar_sort">Sort</string>
-    <string name="zar_detailed">Detailed</string>
-    <string name="zar_compact">Compact</string>
-    <string name="zar_grid">Grid</string>
-    <string name="zar_hidden">Hidden</string>
-    <string name="zar_name">Name</string>
-    <string name="zar_size">Size</string>
-    <string name="zar_date">Date</string>
-    <string name="zar_type">Type</string>
-    <string name="zar_desc">Desc</string>
-    <string name="zar_multi_select">Multi-select</string>
-    <string name="zar_create">Create</string>
-    <string name="zar_exit">Exit</string>
-    <string name="zar_chip_apk">APK</string>
-    <string name="zar_chip_archive">Archive</string>
-    <string name="zar_chip_audio">Audio</string>
-    <string name="zar_chip_document">Document</string>
-    <string name="zar_chip_image">Image</string>
-    <string name="zar_chip_video">Video</string>
-    <string name="zar_view_item">View</string>
-    <string name="zar_extract_to">Extract to ./&lt;Archive name&gt;/</string>
-    <string name="zar_extract_dots">Extract…</string>
-    <string name="zar_test">Test</string>
-    <string name="zar_compress_zip">Compress to *.zip</string>
-    <string name="zar_compress_7z">Compress to *.7z</string>
-    <string name="zar_compress_dots">Compress…</string>
-    <string name="zar_testing">Testing archive</string>
-    <string name="zar_test_ok">No errors found</string>
+    <string name="test_archive">Test archive</string>
+    <string name="test_running">Testing archive</string>
+    <string name="test_ok">No errors found</string>
 
     <!-- NBT / level.dat editor -->
     <string name="nbt_common">Common settings</string>
@@ -1005,4 +975,76 @@
     <string name="nbt_delete_confirm">Delete this tag?</string>
     <string name="nbt_items">items</string>
     <string name="nbt_open_editor">Edit NBT</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_transfer">Transfer</string>
+    <string name="move">Move</string>
+    <string name="zip">Zip</string>
+    <string name="sheet_archive">Archive</string>
+    <string name="sheet_more">More</string>
+    <string name="create_title">Create new</string>
+    <string name="new_archive">New archive</string>
+    <string name="chip_all">All</string>
+    <string name="chip_archives">Archives</string>
+    <string name="chip_images">Images</string>
+    <string name="chip_apk">APK</string>
+    <string name="chip_docs">Docs</string>
+    <string name="chip_video">Video</string>
+    <string name="chip_audio">Audio</string>
+    <string name="section_folders">Folders</string>
+    <string name="section_files">Files</string>
+    <string name="view_mode">View mode</string>
+    <string name="home_search">Search files and archives</string>
+    <string name="home_junk">Junk, empty folders and old APKs</string>
+    <string name="home_clean">Clean up</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_no_recent">No recent files yet</string>
+    <string name="home_total">used of %1$s</string>
+    <string name="home_sd">SD card %1$s free</string>
+    <string name="leg_photos">Photos</string>
+    <string name="leg_video">Video</string>
+    <string name="leg_audio">Audio</string>
+    <string name="leg_other">Other</string>
+    <string name="cat_images">Images</string>
+    <string name="cat_videos">Videos</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_docs">Documents</string>
+    <string name="cat_apks">APKs</string>
+    <string name="cat_archives">Archives</string>
+    <string name="transfer_wifi">Wi-Fi Direct</string>
+    <string name="transfer_wifi_sub">Send files to a nearby phone without internet</string>
+    <string name="transfer_send">Send</string>
+    <string name="transfer_receive">Receive</string>
+    <string name="transfer_server_off">Open this phone\'s files in a browser</string>
+    <string name="transfer_backup">Backup and code</string>
+    <string name="transfer_drive_sub">Back up folders to your Drive</string>
+    <string name="transfer_github">GitHub projects</string>
+    <string name="transfer_github_sub">Push folders to your repositories</string>
+    <string name="tools_free">Free up space</string>
+    <string name="tools_manage">Manage</string>
+    <string name="tools_junk_sub">Temp files and leftovers</string>
+    <string name="tools_dup">Duplicate finder</string>
+    <string name="tools_dup_sub">Same and similar files</string>
+    <string name="tools_apk_sub">Back up and restore apps</string>
+    <string name="tools_compare_sub">See what differs</string>
+    <string name="tools_dual_sub">Two folders side by side</string>
+    <string name="tools_auto_sub">Run jobs on a schedule</string>
+    <string name="create_archive">Create archive</string>
+    <string name="save_to">Save to</string>
+    <string-array name="compress_levels_short">
+        <item>None</item>
+        <item>Fastest</item>
+        <item>Fast</item>
+        <item>Normal</item>
+        <item>Max</item>
+        <item>Ultra</item>
+    </string-array>
+    <string name="server_running">Running: %1$s</string>
+    <string name="paste_choose_folder">Choose a folder, then paste</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="junk_found_label">of junk found</string>
 </resources>

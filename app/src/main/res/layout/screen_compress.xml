@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/fz_bg">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:padding="16dp">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:id="@+id/c_close" android:padding="9dp" android:background="@drawable/bg_icon_btn" app:tint="@color/fz_ink" android:clickable="true" android:focusable="true" android:importantForAccessibility="yes" android:contentDescription="@string/cancel" android:src="@drawable/ic_close" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="14dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/fz_ink" android:textSize="20sp" android:textStyle="bold" android:text="@string/new_archive" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/c_subtitle" android:textColor="@color/fz_muted" android:textSize="11sp" android:fontFamily="@font/mono" android:maxLines="1" android:ellipsize="middle" />
+</LinearLayout>
+</LinearLayout>
+<ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="16dp">
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/archive_name_hint" />
+<EditText android:layout_width="match_parent" android:layout_height="50dp" android:id="@+id/c_name" android:background="@drawable/bg_field" android:paddingHorizontal="14dp" android:textSize="15sp" android:textColor="@color/fz_ink" android:textColorHint="@color/fz_muted" android:maxLines="1" android:importantForAutofill="no" android:inputType="text" />
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/format" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/c_format" />
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/level" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/c_level" />
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/password_zip_only" />
+<EditText android:layout_width="match_parent" android:layout_height="50dp" android:id="@+id/c_pass" android:background="@drawable/bg_field" android:paddingHorizontal="14dp" android:textSize="15sp" android:textColor="@color/fz_ink" android:textColorHint="@color/fz_muted" android:maxLines="1" android:importantForAutofill="no" android:inputType="textPassword" />
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/encryption" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/c_enc" />
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/split_volumes" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/c_split" />
+<EditText android:layout_width="match_parent" android:layout_height="50dp" android:id="@+id/c_split_custom" android:background="@drawable/bg_field" android:paddingHorizontal="14dp" android:textSize="15sp" android:textColor="@color/fz_ink" android:textColorHint="@color/fz_muted" android:maxLines="1" android:importantForAutofill="no" android:inputType="number" android:hint="@string/split_size_mb" android:visibility="gone" android:layout_marginTop="8dp" />
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/save_to" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/c_dir" android:background="@drawable/bg_field" android:padding="14dp" android:textColor="@color/fz_ink" android:textSize="12sp" android:fontFamily="@font/mono" />
+<androidx.appcompat.widget.SwitchCompat android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/c_delete" android:text="@string/delete_source_after" android:textColor="@color/fz_ink" android:textSize="14sp" android:layout_marginTop="14dp" android:minHeight="48dp" />
+</LinearLayout>
+</ScrollView>
+<TextView android:layout_width="match_parent" android:layout_height="54dp" android:id="@+id/c_create" android:gravity="center" android:background="@drawable/bg_btn_accent" android:textColor="@color/fz_on_accent" android:textSize="16sp" android:textStyle="bold" android:layout_margin="16dp" android:clickable="true" android:focusable="true" android:text="@string/create_archive" />
+</LinearLayout>

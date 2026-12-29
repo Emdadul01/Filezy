@@ -1,174 +1,185 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Top bar: colors and background come from the interface style -->
     <style name="Widget.Filezy.Toolbar" parent="Widget.MaterialComponents.Toolbar">
-        <item name="android:background">?attr/fzToolbarBackground</item>
+        <item name="android:background">@color/fz_bg</item>
         <item name="android:theme">@style/ThemeOverlay.Filezy.Toolbar</item>
         <item name="popupTheme">@style/ThemeOverlay.Filezy.Popup</item>
-        <item name="titleTextColor">?attr/fzToolbarContent</item>
-        <item name="subtitleTextColor">?attr/fzToolbarContent</item>
+        <item name="titleTextColor">@color/fz_ink</item>
+        <item name="subtitleTextColor">@color/fz_muted</item>
+        <item name="titleTextAppearance">@style/TextAppearance.Filezy.Title</item>
+        <item name="subtitleTextAppearance">@style/TextAppearance.Filezy.Subtitle</item>
         <item name="android:elevation">0dp</item>
     </style>
-
-    <!-- Icons, title and search text on the top bar use the style's header content color -->
     <style name="ThemeOverlay.Filezy.Toolbar" parent="">
-        <item name="colorControlNormal">?attr/fzToolbarContent</item>
-        <item name="colorControlActivated">?attr/fzToolbarContent</item>
-        <item name="android:textColorPrimary">?attr/fzToolbarContent</item>
-        <item name="android:textColorSecondary">?attr/fzToolbarContent</item>
-        <item name="android:textColorHint">?attr/fzToolbarContent</item>
+        <item name="colorControlNormal">@color/fz_ink</item>
+        <item name="colorControlActivated">@color/fz_accent</item>
     </style>
-
-    <!-- Overflow menu: back to the normal text colors, whatever the top bar uses -->
     <style name="ThemeOverlay.Filezy.Popup" parent="">
-        <item name="colorControlNormal">?attr/colorOnSurface</item>
-        <item name="colorControlActivated">?attr/colorOnSurface</item>
-        <item name="android:textColorPrimary">?attr/colorOnSurface</item>
-        <item name="android:textColorSecondary">?attr/colorOnSurface</item>
-        <item name="android:textColorHint">?attr/colorOnSurface</item>
+        <item name="colorControlNormal">@color/fz_ink</item>
     </style>
 
-    <!-- Corner shapes of the three interface styles -->
-    <style name="ShapeAppearance.Filezy.Small.Calm" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+    <style name="TextAppearance.Filezy.Title" parent="TextAppearance.AppCompat.Widget.ActionBar.Title">
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="fontFamily">@font/manrope</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.Filezy.Subtitle" parent="TextAppearance.AppCompat.Widget.ActionBar.Subtitle">
+        <item name="android:fontFamily">@font/mono</item>
+        <item name="fontFamily">@font/mono</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="TextAppearance.Filezy.Tab" parent="TextAppearance.Design.Tab">
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="fontFamily">@font/manrope</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="textAllCaps">false</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="ShapeAppearance.Filezy.Small" parent="ShapeAppearance.MaterialComponents.SmallComponent">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">14dp</item>
     </style>
-    <style name="ShapeAppearance.Filezy.Medium.Calm" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+    <style name="ShapeAppearance.Filezy.Medium" parent="ShapeAppearance.MaterialComponents.MediumComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+        <item name="cornerSize">20dp</item>
     </style>
-    <style name="ShapeAppearance.Filezy.Large.Calm" parent="ShapeAppearance.MaterialComponents.LargeComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">28dp</item>
-    </style>
-    <style name="ShapeAppearance.Filezy.Small.Bold" parent="ShapeAppearance.MaterialComponents.SmallComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
-    </style>
-    <style name="ShapeAppearance.Filezy.Medium.Bold" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+    <style name="ShapeAppearance.Filezy.Large" parent="ShapeAppearance.MaterialComponents.LargeComponent">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">28dp</item>
     </style>
-    <style name="ShapeAppearance.Filezy.Large.Bold" parent="ShapeAppearance.MaterialComponents.LargeComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">32dp</item>
+
+    <style name="Widget.Filezy.Button" parent="Widget.MaterialComponents.Button.UnelevatedButton">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">48dp</item>
     </style>
-    <style name="ShapeAppearance.Filezy.Small.Pro" parent="ShapeAppearance.MaterialComponents.SmallComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">6dp</item>
+    <style name="Widget.Filezy.Button.Outlined" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textStyle">bold</item>
+        <item name="strokeColor">@color/fz_line</item>
     </style>
-    <style name="ShapeAppearance.Filezy.Medium.Pro" parent="ShapeAppearance.MaterialComponents.MediumComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">10dp</item>
-    </style>
-    <style name="ShapeAppearance.Filezy.Large.Pro" parent="ShapeAppearance.MaterialComponents.LargeComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">14dp</item>
+    <style name="Widget.Filezy.Button.Text" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="cornerRadius">12dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
-    <!-- Floating button shapes (Bold keeps the round one) -->
-    <style name="ShapeAppearanceOverlay.Filezy.FabCalm" parent="">
+    <style name="ThemeOverlay.Filezy.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Filezy.Large</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Filezy.Button.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Filezy.Button.Dialog</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Filezy.Button.Dialog</item>
+    </style>
+    <style name="Widget.Filezy.Button.Dialog" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="ThemeOverlay.Filezy.BottomSheet" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Filezy.BottomSheet</item>
+    </style>
+    <style name="Widget.Filezy.BottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="shapeAppearance">@style/ShapeAppearance.Filezy.Sheet</item>
+        <item name="backgroundTint">@color/fz_surface</item>
+    </style>
+    <style name="ShapeAppearance.Filezy.Sheet" parent="ShapeAppearance.MaterialComponents.LargeComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">18dp</item>
-    </style>
-    <style name="ShapeAppearanceOverlay.Filezy.FabPro" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">10dp</item>
-    </style>
-    <style name="Widget.Filezy.Fab.Calm" parent="Widget.MaterialComponents.FloatingActionButton">
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Filezy.FabCalm</item>
-    </style>
-    <style name="Widget.Filezy.Fab.Pro" parent="Widget.MaterialComponents.FloatingActionButton">
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Filezy.FabPro</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 
-    <style name="Widget.Filezy.Fab.Zar" parent="Widget.MaterialComponents.FloatingActionButton">
-        <item name="backgroundTint">@color/zar_primary</item>
-        <item name="tint">#FFFFFF</item>
-        <item name="elevation">6dp</item>
-        <item name="pressedTranslationZ">6dp</item>
+    <style name="Widget.Filezy.PopupMenu" parent="Widget.MaterialComponents.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup</item>
+    </style>
+    <style name="Widget.Filezy.PopupMenu.Overflow" parent="Widget.MaterialComponents.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/bg_popup</item>
     </style>
 
-    <!-- Folder icon colors (applied at runtime on top of the theme) -->
-    <style name="FolderOrange">
-        <item name="zFolder">#FF9800</item>
-        <item name="zFolderDark">#E65100</item>
-        <item name="folderFront">#FF9800</item>
-        <item name="folderBack">#E65100</item>
-    </style>
-    <style name="FolderBlue">
-        <item name="zFolder">#42A5F5</item>
-        <item name="zFolderDark">#1565C0</item>
-        <item name="folderFront">#42A5F5</item>
-        <item name="folderBack">#1565C0</item>
-    </style>
-    <style name="FolderGreen">
-        <item name="zFolder">#66BB6A</item>
-        <item name="zFolderDark">#2E7D32</item>
-        <item name="folderFront">#66BB6A</item>
-        <item name="folderBack">#2E7D32</item>
-    </style>
-    <style name="FolderRed">
-        <item name="zFolder">#EF5350</item>
-        <item name="zFolderDark">#C62828</item>
-        <item name="folderFront">#EF5350</item>
-        <item name="folderBack">#C62828</item>
-    </style>
-    <style name="FolderGray">
-        <item name="zFolder">#90A4AE</item>
-        <item name="zFolderDark">#546E7A</item>
-        <item name="folderFront">#90A4AE</item>
-        <item name="folderBack">#546E7A</item>
+    <style name="Widget.Filezy.Switch" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="android:thumb">@drawable/switch_thumb</item>
+        <item name="track">@drawable/switch_track</item>
+        <item name="android:background">@null</item>
     </style>
 
-    <!-- Toolbar colors -->
-    <style name="ToolbarBlue">
-        <item name="toolbarBg">#1E6FD9</item>
-        <item name="colorSecondary">#1E6FD9</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="fzToolbarContent">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <style name="Widget.Filezy.ActionMode" parent="Widget.AppCompat.ActionMode">
+        <item name="background">@color/fz_hero</item>
+        <item name="titleTextStyle">@style/TextAppearance.Filezy.ActionTitle</item>
+        <item name="subtitleTextStyle">@style/TextAppearance.Filezy.ActionSubtitle</item>
+        <item name="height">60dp</item>
+        <item name="android:theme">@style/ThemeOverlay.Filezy.ActionMode</item>
     </style>
-    <style name="ToolbarTeal">
-        <item name="toolbarBg">#00897B</item>
-        <item name="colorSecondary">#00897B</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="fzToolbarContent">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <style name="ThemeOverlay.Filezy.ActionMode" parent="">
+        <item name="colorControlNormal">@color/fz_on_hero</item>
+        <item name="android:textColorPrimary">@color/fz_on_hero</item>
+        <item name="actionMenuTextColor">@color/fz_on_hero</item>
     </style>
-    <style name="ToolbarGreen">
-        <item name="toolbarBg">#2E7D32</item>
-        <item name="colorSecondary">#2E7D32</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="fzToolbarContent">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <style name="TextAppearance.Filezy.ActionTitle" parent="TextAppearance.Filezy.Title">
+        <item name="android:textColor">@color/fz_on_hero</item>
+        <item name="android:textSize">18sp</item>
     </style>
-    <style name="ToolbarOrange">
-        <item name="toolbarBg">#E65100</item>
-        <item name="colorSecondary">#E65100</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="fzToolbarContent">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <style name="TextAppearance.Filezy.ActionSubtitle" parent="TextAppearance.Filezy.Subtitle">
+        <item name="android:textColor">@color/fz_hero_muted</item>
     </style>
-    <style name="ToolbarPurple">
-        <item name="toolbarBg">#6A1B9A</item>
-        <item name="colorSecondary">#6A1B9A</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="fzToolbarContent">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">false</item>
+
+    <style name="Theme.Filezy.FullScreen" parent="Theme.Filezy">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
-    <style name="ToolbarRed">
-        <item name="toolbarBg">#C62828</item>
-        <item name="colorSecondary">#C62828</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="fzToolbarContent">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">false</item>
+
+    <!-- shared text styles of the screens -->
+    <style name="Fz.Section" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">18dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textColor">@color/fz_muted</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
-    <style name="ToolbarGray">
-        <item name="toolbarBg">#455A64</item>
-        <item name="colorSecondary">#455A64</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="fzToolbarContent">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <style name="Fz.Card" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="Fz.H1" parent="">
+        <item name="android:textColor">@color/fz_ink</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/manrope</item>
+    </style>
+    <style name="Fz.Title" parent="">
+        <item name="android:textColor">@color/fz_ink</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="Fz.Meta" parent="">
+        <item name="android:textColor">@color/fz_muted</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:fontFamily">@font/mono</item>
+    </style>
+    <style name="Fz.WindowAnim" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/fz_open_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/fz_open_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/fz_close_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/fz_close_out</item>
+    </style>
+    <style name="Fz.List" parent="">
+        <item name="android:layoutAnimation">@anim/fz_list</item>
     </style>
 </resources>

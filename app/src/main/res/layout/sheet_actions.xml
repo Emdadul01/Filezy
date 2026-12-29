@@ -1,65 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="14dp">
-
-        <ImageView
-            android:id="@+id/sheetIcon"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:importantForAccessibility="no"
-            android:padding="2dp" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/sheetTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="middle"
-                android:maxLines="1"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/sheetSub"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="1"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?android:attr/listDivider" />
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <LinearLayout
-            android:id="@+id/sheetList"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="8dp" />
-    </ScrollView>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<View android:layout_width="40dp" android:layout_height="4dp" android:background="@drawable/bg_handle" android:layout_gravity="center_horizontal" android:layout_marginTop="10dp" android:layout_marginBottom="6dp" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/sheetHeader" android:gravity="center_vertical" android:paddingHorizontal="18dp" android:paddingVertical="10dp">
+<ImageView android:layout_width="52dp" android:layout_height="52dp" android:id="@+id/sheetIcon" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="14dp">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sheetTitle" android:textColor="@color/fz_ink" android:textSize="17sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="middle" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sheetSub" android:layout_marginTop="3dp" android:textColor="@color/fz_muted" android:textSize="11sp" android:fontFamily="@font/mono" android:maxLines="1" />
+</LinearLayout>
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:id="@+id/sheetInfo" android:padding="9dp" android:background="@drawable/bg_icon_btn" android:visibility="gone" app:tint="@color/fz_ink" android:importantForAccessibility="yes" android:contentDescription="@string/properties" android:src="@drawable/ic_info" />
+</LinearLayout>
+<androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/sheetQuick" android:baselineAligned="false" android:paddingHorizontal="14dp" android:paddingBottom="6dp" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/sheetList" android:paddingBottom="14dp" />
+</LinearLayout>
+</androidx.core.widget.NestedScrollView>
 </LinearLayout>

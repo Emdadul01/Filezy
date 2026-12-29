@@ -9,7 +9,7 @@ import android.os.Build
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
-import android.text.format.Formatter
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
@@ -55,11 +55,19 @@ object PropertiesDialog {
         }
         val tv = TextView(a).apply { setTextIsSelectable(true) }
         box.addView(tv)
+        val size = SizeInfo(a, a.getString(R.string.prop_size))
+        box.addView(size.view)
+        val rest = TextView(a).apply { setTextIsSelectable(true) }
+        box.addView(rest)
 
-        var sizeLine = a.getString(R.string.prop_size) + ": ..."
+        var total: Long? = null
+        var contents = ""
         var extra = ""
+        tv.text = head.trimEnd()
         fun render() {
-            tv.text = head + sizeLine + "\n" + extra
+            size.bytes = total
+            rest.text = (contents + extra).trim('\n')
+            rest.visibility = if (rest.text.isEmpty()) View.GONE else View.VISIBLE
         }
         render()
 
@@ -81,11 +89,10 @@ object PropertiesDialog {
                 val acc = LongArray(3)
                 FileOps.stats(f, acc)
                 val folders = if (acc[2] > 0) acc[2] - 1 else 0
-                sizeLine = a.getString(R.string.prop_size) + ": " + Formatter.formatFileSize(a, acc[0]) +
-                    " (" + acc[0] + " B)\n" + a.getString(R.string.prop_contents, acc[1].toInt(), folders.toInt())
+                contents = a.getString(R.string.prop_contents, acc[1].toInt(), folders.toInt()) + "\n"
+                total = acc[0]
             } else {
-                sizeLine = a.getString(R.string.prop_size) + ": " + Formatter.formatFileSize(a, e.size) +
-                    " (" + e.size + " B)"
+                total = e.size
             }
             a.runOnUiThread { render() }
         }
@@ -194,26 +201,31 @@ object PropertiesDialog {
         val parents = items.map { it.file.parent ?: "" }.distinct()
         val location = if (parents.size == 1) parents[0] else a.getString(R.string.prop_many_locations)
         val density = a.resources.displayMetrics.density
-        val tv = TextView(a).apply {
-            setTextIsSelectable(true)
+        val box = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding((24 * density).toInt(), (16 * density).toInt(), (24 * density).toInt(), (8 * density).toInt())
         }
         val folders0 = items.count { it.isDir }
         val head = a.getString(R.string.selected_count, items.size) + "\n" +
             a.getString(R.string.items_summary, items.size - folders0, folders0) + "\n" +
-            a.getString(R.string.prop_location) + ": " + location + "\n"
-        tv.text = head + a.getString(R.string.prop_total) + ": ..."
+            a.getString(R.string.prop_location) + ": " + location
+        box.addView(TextView(a).apply { setTextIsSelectable(true); text = head })
+        val size = SizeInfo(a, a.getString(R.string.prop_total))
+        box.addView(size.view)
+        val rest = TextView(a).apply { setTextIsSelectable(true) }
+        box.addView(rest)
         MaterialAlertDialogBuilder(a)
             .setTitle(R.string.properties)
-            .setView(tv)
+            .setView(box)
             .setPositiveButton(android.R.string.ok, null)
             .show()
         thread {
             val acc = LongArray(3)
             items.forEach { FileOps.stats(it.file, acc) }
-            val text = head + a.getString(R.string.prop_total) + ": " + Formatter.formatFileSize(a, acc[0]) +
-                " (" + acc[0] + " B)\n" + a.getString(R.string.prop_contents, acc[1].toInt(), acc[2].toInt())
-            a.runOnUiThread { tv.text = text }
+            a.runOnUiThread {
+                size.bytes = acc[0]
+                rest.text = a.getString(R.string.prop_contents, acc[1].toInt(), acc[2].toInt())
+            }
         }
     }
 

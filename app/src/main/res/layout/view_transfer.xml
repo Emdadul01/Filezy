@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/fz_bg">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="18dp">
+<TextView style="@style/Fz.H1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/nav_transfer" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_hero" android:padding="18dp" android:layout_marginTop="14dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:layout_width="24dp" android:layout_height="24dp" app:tint="@color/fz_on_hero" android:src="@drawable/ic_wifi" android:importantForAccessibility="no" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:textColor="@color/fz_on_hero" android:textSize="18sp" android:textStyle="bold" android:text="@string/transfer_wifi" />
+</LinearLayout>
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/fz_hero_muted" android:textSize="13sp" android:text="@string/transfer_wifi_sub" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="16dp" android:layout_marginHorizontal="-4dp">
+<TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:id="@+id/trSend" android:gravity="center" android:background="@drawable/bg_btn_accent" android:textColor="@color/fz_on_accent" android:textSize="15sp" android:textStyle="bold" android:paddingVertical="16dp" android:clickable="true" android:focusable="true" android:layout_marginHorizontal="4dp" android:text="@string/transfer_send" />
+<TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:id="@+id/trReceive" android:gravity="center" android:background="@drawable/bg_btn_hero" android:textColor="@color/fz_on_accent" android:textSize="15sp" android:textStyle="bold" android:paddingVertical="16dp" android:clickable="true" android:focusable="true" android:layout_marginHorizontal="4dp" android:text="@string/transfer_receive" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:layout_marginTop="12dp">
+<LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/trServer" android:gravity="center_vertical" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:background="@drawable/bg_pill" app:tint="@color/fz_aud" android:src="@drawable/ic_server" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="12dp">
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tool_web" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:id="@+id/trServerState" android:text="@string/transfer_server_off" />
+</LinearLayout>
+<ImageView android:layout_width="18dp" android:layout_height="18dp" app:tint="@color/fz_muted" android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+</LinearLayout>
+</LinearLayout>
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/transfer_backup" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card">
+<LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/trDrive" android:gravity="center_vertical" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:background="@drawable/bg_pill" app:tint="@color/fz_img" android:src="@drawable/ic_cloud" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="12dp">
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tool_drive" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/transfer_drive_sub" />
+</LinearLayout>
+<ImageView android:layout_width="18dp" android:layout_height="18dp" app:tint="@color/fz_muted" android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+</LinearLayout>
+<View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/fz_line" android:layout_marginStart="66dp" />
+<LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/trGithub" android:gravity="center_vertical" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:background="@drawable/bg_pill" app:tint="@color/fz_arc" android:src="@drawable/ic_branch" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="12dp">
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_github" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/transfer_github_sub" />
+</LinearLayout>
+<ImageView android:layout_width="18dp" android:layout_height="18dp" app:tint="@color/fz_muted" android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</ScrollView>

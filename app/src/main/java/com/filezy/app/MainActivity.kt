@@ -52,6 +52,7 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -61,7 +62,6 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.io.File
 import java.nio.charset.Charset
 import java.text.SimpleDateFormat
@@ -70,6 +70,23 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 private const val ARC = "arc://"
+
+private const val TAB_HOME = 0
+private const val TAB_FILES = 1
+private const val TAB_TRANSFER = 2
+private const val TAB_TOOLS = 3
+
+/** Page.category values besides the [FileTypes] ones: a normal folder, or the recent files of every type. */
+private const val NO_CATEGORY = -2
+private const val ALL_FILES = -1
+
+/** Where an action appears in the bottom sheet. */
+private const val MAIN = 0
+private const val QUICK = 1
+private const val INFO = 2
+private const val ARCHIVE_GROUP = 3
+private const val MORE = 4
+private const val DANGER = 5
 
 /** Unpacked archive files (for viewing / copying / installing) are kept for reuse up to this many bytes. */
 private const val ARC_CACHE_LIMIT = 1024L * 1024L * 1024L
@@ -100,8 +117,7 @@ class MainActivity : AppCompatActivity() {
         val label: String,
         val trailingIcon: Int = 0,
         val onTrailing: (() -> Unit)? = null,
-        /** When set, this row shows two actions side by side: this one on the left, [pair] on the right. */
-        val pair: SheetAction? = null,
+        val group: Int = MAIN,
         val action: () -> Unit
     )
 
@@ -118,6 +134,9 @@ class MainActivity : AppCompatActivity() {
         var unreadable = false
         var viaRoot = false
         var arc: ArcSession? = null
+
+        /** A [FileTypes] value or [ALL_FILES] while this page lists files by type instead of a folder. */
+        var category = NO_CATEGORY
 
         /** Incremented for every listing request; results of older requests are ignored. */
         var gen = 0
@@ -143,6 +162,10 @@ class MainActivity : AppCompatActivity() {
             },
             onIconLongClick = {
                 if (prefs.quickPeek && !it.isUp && arc == null && pick == null) QuickPeek.show(this@MainActivity, it)
+            },
+            onMore = {
+                activatePage(this)
+                onItemLongClick(it)
             }
         )
     }
@@ -171,12 +194,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var taskProgress: ProgressBar
     private lateinit var taskPause: Button
     private lateinit var locationText: TextView
-    private lateinit var fabContainer: View
-    private lateinit var fabMain: View
-    private lateinit var fabFolder: FloatingActionButton
-    private lateinit var fabArchive: FloatingActionButton
-    private lateinit var fabFile: FloatingActionButton
-    private lateinit var fabGit: FloatingActionButton
+    private lateinit var bottomNav: View
+    private var tab = TAB_HOME
+    private var homeScreen: HomeScreen? = null
+
+    /** The type chip above the file list: a [FileTypes] value, or -1 for all. */
+    private var typeFilter = -1
+    private val chipViews = LinkedHashMap<Int, TextView>()
+    private var sortChip: TextView? = null
 
     private val storageRoot: File = Environment.getExternalStorageDirectory()
     private var currentDir: File
@@ -201,28 +226,12 @@ class MainActivity : AppCompatActivity() {
         }
     private var searchItem: MenuItem? = null
 
-    // ---- ZArchiver interface style
-    private var zar = false
-    private var zarSubtitle: TextView? = null
-    private var zarArrow: View? = null
-    private var zarSearchBtn: ImageView? = null
-    private var zarSearchEdit: EditText? = null
-    private var zarSearching = false
-    private var zarSilent = false
-    private var zarSubfolders = false
-    private val zarTypes = LinkedHashSet<Int>()
-    private val zarChipViews = ArrayList<TextView>()
-    private val zarHandler = Handler(Looper.getMainLooper())
-    private val zarDeep = Runnable {
-        if (zarSearching && zarSubfolders && query.isNotBlank() && arcSession == null) deepSearch(query.trim())
-    }
     private var actionMode: ActionMode? = null
     private var clip: List<FileEntry> = emptyList()
     private var clipCut = false
 
     /** Set when the clipboard holds items that are still inside an archive (see [ArcClip]); [clip] then has their entries. */
     private var arcClip: ArcClip? = null
-    private var fabOpen = false
     private var archivePickMode = false
     private var arcSession: ArcSession?
         get() = page.arc
@@ -243,7 +252,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         sweepOldArcFiles()
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         appliedKey = Appearance.key(prefs)
 
         // Settings > Homepage: when a two-list homepage is chosen, every normal start of the app opens it
@@ -269,8 +277,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
 
-        zar = prefs.uiStyle == ZarStyle.ID
-        val locView = layoutInflater.inflate(if (zar) R.layout.toolbar_zar_nav else R.layout.toolbar_location, null)
+        val locView = layoutInflater.inflate(R.layout.toolbar_location, null)
         locationBtn = locView.findViewById(R.id.locationBtn)
         locationText = locView.findViewById(R.id.locationText)
         supportActionBar?.apply {
@@ -280,46 +287,14 @@ class MainActivity : AppCompatActivity() {
             setCustomView(
                 locView,
                 ActionBar.LayoutParams(
-                    if (zar) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     Gravity.START or Gravity.CENTER_VERTICAL
                 )
             )
         }
         locationBtn.setOnClickListener { showPlaces() }
-        if (zar) setupZar(locView)
-
-        fabContainer = findViewById(R.id.fabContainer)
-        fabMain = findViewById(R.id.fabMain)
-        fabFolder = findViewById(R.id.fabFolder)
-        fabArchive = findViewById(R.id.fabArchive)
-        fabFile = findViewById(R.id.fabFile)
-        fabGit = findViewById(R.id.fabGit)
-        fabMain.setOnClickListener { if (fabOpen) collapseFab() else expandFab() }
-        fabFolder.setOnClickListener {
-            collapseFab()
-            askText(R.string.new_folder, "") { name -> createItem(name, true) }
-        }
-        fabFile.setOnClickListener {
-            collapseFab()
-            askText(R.string.new_file, "New file.txt") { name -> createItem(name, false) }
-        }
-        fabArchive.setOnClickListener {
-            collapseFab()
-            startArchivePick()
-        }
-        fabGit.setOnClickListener {
-            collapseFab()
-            showCloneDialog()
-        }
-        if (zar) {
-            // ZArchiver: 56dp main button, 46dp small ones, 8dp apart (16dp above the main one); the GitHub button stays
-            for (f in listOf(fabGit, fabFolder, fabArchive, fabFile)) {
-                f.customSize = dp(46)
-                (f.layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(8)
-            }
-            (fabFile.layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(16)
-        }
+        bottomNav = findViewById(R.id.bottomNav)
 
         pasteBar = findViewById(R.id.pasteBar)
         pasteInfo = findViewById(R.id.pasteInfo)
@@ -338,7 +313,7 @@ class MainActivity : AppCompatActivity() {
         if (prefs.homeLayout == 3) {
             setupSwipeHome(startDir)
         } else {
-            val single = Page(0, contentView, startDir)
+            val single = Page(0, findViewById(R.id.tabFiles), startDir)
             pages.add(single)
             page = single
             setupPage(single)
@@ -380,35 +355,57 @@ class MainActivity : AppCompatActivity() {
             if (arcSession != null) showArcSheet(adapter.selectedEntries()) else showActionSheet(adapter.selectedEntries())
         }
 
+        findViewById<View>(R.id.selCompress).setOnClickListener {
+            val sel = adapter.selectedEntries()
+            if (sel.isEmpty()) toast(R.string.pick_archive_hint) else showCompressDialog(sel)
+        }
+        findViewById<View>(R.id.selShare).setOnClickListener {
+            val sel = adapter.selectedEntries()
+            actionMode?.finish()
+            shareItems(sel)
+        }
+
+        setupChips()
+        setupHome()
+        setupTransferAndTools()
+        setupNavigation()
+        val wantsFiles = openDir != null || prefs.homeLayout == 3 || home.isNotEmpty()
+        showTab(savedInstanceState?.getInt("tab") ?: if (wantsFiles) TAB_FILES else TAB_HOME)
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val parent = currentDir.parentFile
+                val canGoUp = currentDir != storageRoot && parent != null &&
+                    Browse.canGoUp(this@MainActivity, prefs, currentDir)
                 when {
-                    fabOpen -> collapseFab()
                     actionMode != null -> actionMode?.finish()
-                    zarSearching -> zarSearchStop()
-                    searchResults != null -> {
+                    pick != null -> {
+                        if (canGoUp && parent != null) open(parent) else cancelPick()
+                    }
+                    tab == TAB_TRANSFER || tab == TAB_TOOLS -> showTab(TAB_HOME)
+                    tab == TAB_FILES && searchResults != null -> {
                         searchResults = null
                         applyFilter()
                     }
-                    searchItem?.isActionViewExpanded == true -> closeSearch()
-                    pick != null -> {
-                        if (currentDir != storageRoot && parent != null && Browse.canGoUp(this@MainActivity, prefs, currentDir)) {
-                            open(parent)
-                        } else {
-                            cancelPick()
-                        }
+                    tab == TAB_FILES && searchItem?.isActionViewExpanded == true -> closeSearch()
+                    tab == TAB_FILES && arcSession != null -> arcUp()
+                    tab == TAB_FILES && page.category != NO_CATEGORY -> leaveCategory()
+                    tab == TAB_FILES && prefs.backAction == 0 -> {
+                        if (canGoUp && parent != null) open(parent) else showTab(TAB_HOME)
                     }
-                    arcSession != null -> arcUp()
-                    prefs.backAction == 0 && currentDir != storageRoot && parent != null &&
-                        Browse.canGoUp(this@MainActivity, prefs, currentDir) -> open(parent)
                     else -> {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
                     }
                 }
             }
         })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", tab)
     }
 
     override fun onResume() {
@@ -458,20 +455,20 @@ class MainActivity : AppCompatActivity() {
     // ================================================================ pages
 
     private fun setupPage(pg: Page) {
-        // ZArchiver has no path strip: the folder and its parent path are in the top bar
-        if (prefs.uiStyle == ZarStyle.ID) pg.pathScroll.visibility = View.GONE
         pg.swipe.setOnRefreshListener {
             activatePage(pg)
             refresh(pg)
         }
+        pg.adapter.tileFolders = true
         pg.recycler.adapter = pg.adapter
+        pg.recycler.addItemDecoration(SectionHeaders(pg.adapter))
         // rows have a fixed size inside their parent and are very cheap to re-create: keep more of them around
         pg.recycler.setHasFixedSize(true)
         pg.recycler.setItemViewCacheSize(12)
         pg.recycler.recycledViewPool.setMaxRecycledViews(0, 24)
         pg.recycler.recycledViewPool.setMaxRecycledViews(1, 40)
         pg.recycler.recycledViewPool.setMaxRecycledViews(2, 24)
-        pg.recycler.recycledViewPool.setMaxRecycledViews(3, 40)
+        pg.recycler.recycledViewPool.setMaxRecycledViews(FileAdapter.TYPE_FOLDER, 24)
     }
 
     private class PageHolder(val frame: FrameLayout) : RecyclerView.ViewHolder(frame)
@@ -520,12 +517,10 @@ class MainActivity : AppCompatActivity() {
     private fun onPageChosen(i: Int) {
         if (i !in pages.indices || pages[i] === page) return
         actionMode?.finish()
-        collapseFab()
         closeSearch()
         page = pages[i]
         updateLocation(page)
         invalidateOptionsMenu()
-        updateFab()
     }
 
     private fun activatePage(pg: Page) {
@@ -536,13 +531,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateLocation(pg: Page) {
         if (pg !== page) return
-        if (zar) {
-            applyZarTitle(pg)
-            return
-        }
         val a = pg.arc
         locationText.text = when {
             a != null -> a.file.name
+            pg.category != NO_CATEGORY -> categoryTitle(pg.category)
             pg.dir == storageRoot -> getString(R.string.device_storage)
             pg.dir.parentFile == null -> "ROOT"
             !prefs.rootMode && Volumes.removable(this).any { it.dir.absolutePath == pg.dir.absolutePath } ->
@@ -668,7 +660,6 @@ class MainActivity : AppCompatActivity() {
         }
         permissionView.visibility = if (ok) View.GONE else View.VISIBLE
         contentView.visibility = if (ok) View.VISIBLE else View.GONE
-        updateFab()
         if (ok) refresh()
     }
 
@@ -684,10 +675,6 @@ class MainActivity : AppCompatActivity() {
     // ================================================================ menus
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        if (zar) {
-            menuInflater.inflate(R.menu.main_menu_zar, menu)
-            return true
-        }
         menuInflater.inflate(R.menu.main_menu, menu)
         val item = menu.findItem(R.id.action_search)
         searchItem = item
@@ -703,7 +690,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onQueryTextSubmit(q: String?): Boolean {
                 val t = q?.trim().orEmpty()
-                if (arcSession != null) {
+                if (arcSession != null || page.category != NO_CATEGORY) {
                     sv.clearFocus()
                 } else if (t.isNotEmpty()) {
                     sv.clearFocus()
@@ -713,7 +700,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
         item.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-            override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
+            override fun onMenuItemActionExpand(item: MenuItem): Boolean {
+                Motion.enter(sv, dx = 180f)
+                return true
+            }
 
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
                 query = ""
@@ -728,8 +718,9 @@ class MainActivity : AppCompatActivity() {
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         menu.findItem(R.id.action_hidden)?.isChecked = prefs.showHidden
         val inArc = arcSession != null
-        menu.findItem(R.id.action_new_folder)?.isVisible = !inArc
-        menu.findItem(R.id.action_new_file)?.isVisible = !inArc
+        val noFolder = inArc || page.category != NO_CATEGORY
+        menu.findItem(R.id.action_new_folder)?.isVisible = !noFolder
+        menu.findItem(R.id.action_new_file)?.isVisible = !noFolder
         menu.findItem(R.id.action_extract_all)?.isVisible = inArc
         if (pick != null) {
             menu.findItem(R.id.action_new_folder)?.isVisible = false
@@ -742,9 +733,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            android.R.id.home -> if (zarSearching) zarSearchStop() else goUp()
-            R.id.action_zar_view -> ZarPopups.showViewSort(this, prefs) { refresh() }
-            R.id.action_zar_more -> showZarOverflow()
+            android.R.id.home -> goUp()
+            R.id.action_view_mode -> {
+                prefs.listMode = (prefs.listMode + 1) % 3
+                refresh()
+            }
             R.id.action_new_folder -> askText(R.string.new_folder, "") { name -> createItem(name, true) }
             R.id.action_new_file -> askText(R.string.new_file, "New file.txt") { name -> createItem(name, false) }
             R.id.action_extract_all -> arcExtractAll()
@@ -755,7 +748,7 @@ class MainActivity : AppCompatActivity() {
                 refresh()
             }
             R.id.action_refresh -> refresh()
-            R.id.action_tools -> showTools()
+            R.id.action_tools -> showTab(TAB_TOOLS)
             R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             else -> return super.onOptionsItemSelected(item)
         }
@@ -769,25 +762,19 @@ class MainActivity : AppCompatActivity() {
             styleSelectionBar(arcSession != null)
             selectionBar.visibility = View.VISIBLE
             pasteBar.visibility = View.GONE
-            resetFab()
-            fabContainer.visibility = View.GONE
+            bottomNav.visibility = View.GONE
             return true
         }
 
         override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
-            menu.findItem(R.id.action_compress)?.isVisible = archivePickMode
-            return true
+            return false
         }
 
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
             when (item.itemId) {
                 R.id.action_select_all -> {
                     adapter.selectAll()
-                    mode.title = getString(R.string.selected_count, adapter.selectedCount)
-                }
-                R.id.action_compress -> {
-                    val sel = adapter.selectedEntries()
-                    if (sel.isEmpty()) toast(R.string.pick_archive_hint) else showCompressDialog(sel)
+                    updateSelectionTitle()
                 }
             }
             return true
@@ -799,247 +786,224 @@ class MainActivity : AppCompatActivity() {
             archivePickMode = false
             styleSelectionBar(false)
             selectionBar.visibility = View.GONE
-            pasteBar.visibility = if (clip.isNotEmpty()) View.VISIBLE else View.GONE
-            updateFab()
+            bottomNav.visibility = if (pick == null) View.VISIBLE else View.GONE
+            updatePasteBar()
         }
     }
 
-    // ================================================================ ZArchiver interface style
+    // ================================================================ tabs
 
-    private fun setupZar(v: View) {
-        zarSubtitle = v.findViewById(R.id.zarSubtitle)
-        zarArrow = v.findViewById(R.id.zarArrow)
-        zarSearchBtn = v.findViewById(R.id.zarSearchBtn)
-        val edit = v.findViewById<EditText>(R.id.zarSearchEdit)
-        zarSearchEdit = edit
-        edit.setHintTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ZarStyle.color(this, R.attr.fzToolbarContent, Color.WHITE), 153))
-        zarSearchBtn?.setOnClickListener {
-            if (!zarSearching) zarSearchStart() else if (edit.text.isNotEmpty()) edit.setText("") else zarSearchStop()
+    private fun setupNavigation() {
+        findViewById<View>(R.id.navHome).setOnClickListener { showTab(TAB_HOME) }
+        findViewById<View>(R.id.navFiles).setOnClickListener {
+            if (tab == TAB_FILES && (page.category != NO_CATEGORY || arcSession != null)) open(currentDir) else showTab(TAB_FILES)
         }
-        edit.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (zarSilent) return
-                query = s?.toString() ?: ""
-                searchResults = null
-                applyFilter()
-                zarHandler.removeCallbacks(zarDeep)
-                if (zarSubfolders && query.isNotBlank() && arcSession == null) zarHandler.postDelayed(zarDeep, 600)
+        findViewById<View>(R.id.navTransfer).setOnClickListener { showTab(TAB_TRANSFER) }
+        findViewById<View>(R.id.navTools).setOnClickListener { showTab(TAB_TOOLS) }
+        findViewById<View>(R.id.navCreate).setOnClickListener { showCreateSheet() }
+    }
+
+    private fun showTab(which: Int) {
+        val changed = tab != which
+        tab = which
+        val screens = intArrayOf(R.id.tabHome, R.id.tabFiles, R.id.tabTransfer, R.id.tabTools)
+        screens.forEachIndexed { i, id -> findViewById<View>(id).visibility = if (i == which) View.VISIBLE else View.GONE }
+        if (changed) Motion.enter(findViewById(screens[which]), dy = 24f)
+        val buttons = intArrayOf(R.id.navHome, R.id.navFiles, R.id.navTransfer, R.id.navTools)
+        val order = intArrayOf(TAB_HOME, TAB_FILES, TAB_TRANSFER, TAB_TOOLS)
+        buttons.forEachIndexed { i, id -> findViewById<View>(id).isSelected = order[i] == which }
+        updatePasteBar()
+        if (which == TAB_HOME && hasAccess()) homeScreen?.refresh()
+        if (which == TAB_TRANSFER) updateServerState()
+    }
+
+    private fun setupHome() {
+        val root = findViewById<View>(R.id.tabHome)
+        homeScreen = HomeScreen(this, root, prefs, onFile = { openEntry(it) }, onFileMenu = { showActionSheet(listOf(it)) })
+        root.findViewById<View>(R.id.homeSettings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        root.findViewById<View>(R.id.homeSearch).setOnClickListener {
+            open(storageRoot)
+            recycler.post { searchItem?.expandActionView() }
+        }
+        root.findViewById<View>(R.id.homeClean).setOnClickListener {
+            startActivity(Intent(this, JunkCleanerActivity::class.java))
+        }
+        root.findViewById<View>(R.id.homeSeeAll).setOnClickListener { openCategory(ALL_FILES) }
+        val categories = mapOf(
+            R.id.catImages to FileTypes.IMAGE,
+            R.id.catVideos to FileTypes.VIDEO,
+            R.id.catAudio to FileTypes.AUDIO,
+            R.id.catDocs to FileTypes.DOC,
+            R.id.catApks to FileTypes.APK,
+            R.id.catArchives to FileTypes.ARCHIVE
+        )
+        for ((id, category) in categories) root.findViewById<View>(id).setOnClickListener { openCategory(category) }
+    }
+
+    private fun setupTransferAndTools() {
+        fun on(id: Int, action: () -> Unit) = findViewById<View>(id).setOnClickListener { action() }
+        fun wifi(role: String) = startActivity(
+            Intent(this, WifiDirectActivity::class.java).putExtra(WifiDirectActivity.EXTRA_ROLE, role)
+        )
+        on(R.id.trSend) { wifi("send") }
+        on(R.id.trReceive) { wifi("receive") }
+        on(R.id.trServer) {
+            val i = Intent(this, HttpServerActivity::class.java)
+            if (!WebHost.running) i.putExtra(HttpServerActivity.EXTRA_ROOT, currentDir.absolutePath)
+            startActivity(i)
+        }
+        on(R.id.trDrive) { startActivity(Intent(this, DriveBackupActivity::class.java)) }
+        on(R.id.trGithub) { startActivity(Intent(this, GitHubProjectsActivity::class.java)) }
+        on(R.id.toolJunk) { startActivity(Intent(this, JunkCleanerActivity::class.java)) }
+        on(R.id.toolDup) {
+            startActivity(
+                Intent(this, DuplicateFinderActivity::class.java)
+                    .putExtra(DuplicateFinderActivity.EXTRA_ROOT, currentDir.absolutePath)
+            )
+        }
+        on(R.id.toolApk) { startActivity(Intent(this, ApkManagerActivity::class.java)) }
+        on(R.id.toolCompare) { startCompare() }
+        on(R.id.toolDual) {
+            startActivity(
+                Intent(this, DualPaneActivity::class.java)
+                    .putExtra(DualPaneActivity.EXTRA_AS_TOOL, true)
+                    .putExtra(DualPaneActivity.EXTRA_DIR, currentDir.absolutePath)
+            )
+        }
+        on(R.id.toolAuto) { startActivity(Intent(this, AutomationActivity::class.java)) }
+    }
+
+    private fun updateServerState() {
+        findViewById<TextView>(R.id.trServerState).text =
+            if (WebHost.running) getString(R.string.server_running, WebHost.root?.name ?: "") else getString(R.string.transfer_server_off)
+    }
+
+    // ================================================================ type chips and categories
+
+    private fun setupChips() {
+        val row = findViewById<LinearLayout>(R.id.chips)
+        row.removeAllViews()
+        chipViews.clear()
+        fun chip(label: String, onClick: () -> Unit): TextView {
+            val c = TextView(this).apply {
+                text = label
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(ContextCompat.getColorStateList(this@MainActivity, R.color.fz_chip_text))
+                setBackgroundResource(R.drawable.bg_chip)
+                setPadding(dp(14), 0, dp(14), 0)
+                setOnClickListener { onClick() }
             }
-        })
-        edit.setOnEditorActionListener { tv, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                val t = tv.text.toString().trim()
-                hideKeyboard(tv)
-                if (arcSession == null && t.isNotEmpty()) deepSearch(t)
-                true
-            } else {
-                false
-            }
+            row.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
+            return c
         }
-        buildZarChips()
+        val types = listOf(
+            -1 to R.string.chip_all,
+            FileTypes.ARCHIVE to R.string.chip_archives,
+            FileTypes.IMAGE to R.string.chip_images,
+            FileTypes.APK to R.string.chip_apk,
+            FileTypes.DOC to R.string.chip_docs,
+            FileTypes.VIDEO to R.string.chip_video,
+            FileTypes.AUDIO to R.string.chip_audio
+        )
+        for ((type, label) in types) {
+            chipViews[type] = chip(getString(label)) { chooseType(type) }
+        }
+        sortChip = chip("") { showSortDialog() }
+        chooseType(-1, false)
+        updateSortChip()
     }
 
-    private fun hideKeyboard(v: View) {
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0)
+    private fun chooseType(type: Int, apply: Boolean = true) {
+        typeFilter = type
+        chipViews.forEach { (key, view) -> view.isSelected = key == type }
+        if (apply) pages.forEach { applyFilter(it) }
     }
 
-    private fun closeSearch() {
-        searchItem?.collapseActionView()
-        if (zarSearching) zarSearchStop()
+    private fun updateSortChip() {
+        val names = resources.getStringArray(R.array.sort_options)
+        val name = names[prefs.sortMode.coerceIn(0, names.size - 1)]
+        sortChip?.text = (if (prefs.sortDesc) "↓ " else "↑ ") + name
     }
 
-    private fun zarSearchStart() {
-        val edit = zarSearchEdit ?: return
-        if (zarSearching) return
-        zarSearching = true
-        locationBtn.visibility = View.GONE
-        zarArrow?.visibility = View.GONE
-        edit.visibility = View.VISIBLE
-        zarSearchBtn?.setImageResource(R.drawable.za_l_close)
-        findViewById<View>(R.id.zarChipScroll).visibility = View.VISIBLE
-        edit.requestFocus()
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(edit, 0)
-    }
+    private fun typeFiltered(list: List<FileEntry>): List<FileEntry> =
+        if (typeFilter < 0) list else list.filter { !it.isDir && FileTypes.of(it) == typeFilter }
 
-    private fun zarSearchStop() {
-        val edit = zarSearchEdit ?: return
-        if (!zarSearching) return
-        zarSearching = false
-        zarHandler.removeCallbacks(zarDeep)
-        zarSilent = true
-        edit.setText("")
-        zarSilent = false
-        hideKeyboard(edit)
-        edit.visibility = View.GONE
-        locationBtn.visibility = View.VISIBLE
-        zarArrow?.visibility = View.VISIBLE
-        zarSearchBtn?.setImageResource(R.drawable.za_l_search)
-        findViewById<View>(R.id.zarChipScroll).visibility = View.GONE
-        zarTypes.clear()
-        zarSubfolders = false
-        zarChipViews.forEach { styleChip(it, false) }
+    private fun categoryTitle(category: Int): String = getString(
+        when (category) {
+            FileTypes.IMAGE -> R.string.cat_images
+            FileTypes.VIDEO -> R.string.cat_videos
+            FileTypes.AUDIO -> R.string.cat_audio
+            FileTypes.DOC -> R.string.cat_docs
+            FileTypes.APK -> R.string.cat_apks
+            FileTypes.ARCHIVE -> R.string.cat_archives
+            else -> R.string.home_recent
+        }
+    )
+
+    private fun openCategory(category: Int) {
+        if (!hasAccess()) return
+        actionMode?.finish()
+        closeSearch()
         query = ""
         searchResults = null
+        arcSession = null
+        chooseType(-1, false)
+        page.category = category
+        allEntries = emptyList()
         applyFilter()
+        emptyText.visibility = View.GONE
+        showTab(TAB_FILES)
+        invalidateOptionsMenu()
+        refresh(page)
     }
 
-    private class ChipDef(val key: Int, val icon: Int, val iconOn: Int, val label: Int, val color: Int)
-
-    private fun styleChip(c: TextView, on: Boolean) {
-        val def = c.tag as ChipDef
-        val bg = android.graphics.drawable.GradientDrawable()
-        bg.cornerRadius = dp(18).toFloat()
-        if (on) bg.setColor(def.color) else bg.setStroke(dp(1), def.color)
-        c.background = bg
-        c.setTextColor(ZarStyle.color(this, R.attr.fzToolbarContent, Color.WHITE).let { if (on) Color.WHITE else it })
-        val id = if (on && def.iconOn != 0) def.iconOn else def.icon
-        val d = androidx.core.content.res.ResourcesCompat.getDrawable(resources, id, theme)?.mutate()
-        d?.setTint(if (on) Color.WHITE else def.color)
-        c.setCompoundDrawablesWithIntrinsicBounds(d, null, null, null)
-        c.compoundDrawablePadding = if (def.label == 0) 0 else dp(4)
+    private fun leaveCategory() {
+        page.category = NO_CATEGORY
+        invalidateOptionsMenu()
+        showTab(TAB_HOME)
+        refresh(page)
     }
 
-    /** The filter chips under the search field (same list, colors, sizes as ZArchiver). */
-    private fun buildZarChips() {
-        val row = findViewById<LinearLayout>(R.id.zarChips)
-        val defs = listOf(
-            ChipDef(-1, R.drawable.za_ic_subfolder, R.drawable.za_ic_subfolder_off, 0, -769226),
-            ChipDef(FileTypes.APK, R.drawable.za_ic_app, 0, R.string.zar_chip_apk, -31433),
-            ChipDef(FileTypes.ARCHIVE, R.drawable.za_ic_archive, 0, R.string.zar_chip_archive, -684283),
-            ChipDef(FileTypes.AUDIO, R.drawable.za_ic_music, 0, R.string.zar_chip_audio, -2817799),
-            ChipDef(FileTypes.DOC, R.drawable.za_ic_document_file, 0, R.string.zar_chip_document, -14059009),
-            ChipDef(FileTypes.IMAGE, R.drawable.za_ic_picture, 0, R.string.zar_chip_image, -13130933),
-            ChipDef(FileTypes.VIDEO, R.drawable.za_ic_video, 0, R.string.zar_chip_video, -10149889)
+    // ================================================================ create
+
+    private fun showCreateSheet() {
+        // new items go into the folder that is on screen
+        fun inFolder(action: () -> Unit) {
+            if (tab != TAB_FILES || page.category != NO_CATEGORY || arcSession != null) open(currentDir)
+            action()
+        }
+        val actions = listOf(
+            SheetAction(R.drawable.ic_fab_folder, getString(R.string.new_folder)) {
+                inFolder { askText(R.string.new_folder, "") { name -> createItem(name, true) } }
+            },
+            SheetAction(R.drawable.ic_fab_file, getString(R.string.new_file)) {
+                inFolder { askText(R.string.new_file, "New file.txt") { name -> createItem(name, false) } }
+            },
+            SheetAction(R.drawable.ic_archive, getString(R.string.new_archive)) { inFolder { startArchivePick() } },
+            SheetAction(R.drawable.ic_branch, getString(R.string.git_clone)) { inFolder { showCloneDialog() } }
         )
-        row.removeAllViews()
-        zarChipViews.clear()
-        for (def in defs) {
-            val c = TextView(this)
-            c.tag = def
-            c.text = if (def.label == 0) "" else getString(def.label)
-            c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            c.gravity = Gravity.CENTER
-            c.isClickable = true
-            c.setPadding(dp(9), 0, dp(9), 0)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36))
-            lp.setMargins(dp(2), dp(4), dp(2), 0)
-            c.layoutParams = lp
-            styleChip(c, false)
-            c.setOnClickListener {
-                val on = !c.isSelected
-                c.isSelected = on
-                if (def.key == -1) {
-                    zarSubfolders = on
-                } else if (on) {
-                    zarTypes.add(def.key)
-                } else {
-                    zarTypes.remove(def.key)
-                }
-                styleChip(c, on)
-                zarRefilter()
-            }
-            zarChipViews.add(c)
-            row.addView(c)
-        }
-    }
-
-    private fun zarRefilter() {
-        searchResults = null
-        if (zarSubfolders && arcSession == null && (query.isNotBlank() || zarTypes.isNotEmpty())) deepSearch(query.trim()) else applyFilter()
-    }
-
-    private fun zarTypeFilter(l: List<FileEntry>): List<FileEntry> =
-        if (zarTypes.isEmpty()) l else l.filter { !it.isDir && FileTypes.of(it) in zarTypes }
-
-    private fun isNormalStorage(d: File): Boolean {
-        val p = d.absolutePath
-        val base = storageRoot.absolutePath
-        if (p == base || p.startsWith("$base/")) return true
-        return Volumes.removable(this).any { p == it.dir.absolutePath || p.startsWith(it.dir.absolutePath.trimEnd('/') + "/") }
-    }
-
-    /** Title = folder name, subtitle = the path above it (ZArchiver). Folders opened through root get the rust-red bar. */
-    private fun applyZarTitle(pg: Page) {
-        val a = pg.arc
-        val title: String
-        val sub: String
-        if (a != null) {
-            val inner = a.prefix.trim('/')
-            title = if (inner.isEmpty()) a.file.name else inner.substringAfterLast('/')
-            sub = a.file.absolutePath
-        } else {
-            val d = pg.dir
-            title = if (d.parentFile == null) "/" else d.name
-            sub = d.parentFile?.absolutePath ?: ""
-        }
-        locationText.text = title
-        zarSubtitle?.text = sub
-        val root = a == null && (pg.viaRoot || (prefs.rootMode && !isNormalStorage(pg.dir)))
-        val c = if (root) attrColor(R.attr.zToolbarRoot) else attrColor(R.attr.toolbarBg)
-        findViewById<MaterialToolbar>(R.id.toolbar).setBackgroundColor(c)
-        window.statusBarColor = c
-    }
-
-    private fun showZarOverflow() {
-        val items = ArrayList<ZarPopups.Item>()
-        if (arcSession != null) items.add(ZarPopups.Item(1, R.drawable.za_l_upload, getString(R.string.extract_all)))
-        items.add(ZarPopups.Item(2, R.drawable.za_l_all, getString(R.string.zar_multi_select)))
-        if (pick == null && arcSession == null) {
-            items.add(ZarPopups.Item(3, R.drawable.za_l_add_circles, getString(R.string.zar_create), true))
-        }
-        if (pick == null) {
-            items.add(ZarPopups.Item(4, R.drawable.za_l_settings, getString(R.string.settings)))
-            items.add(ZarPopups.Item(5, R.drawable.za_l_apps, getString(R.string.tools)))
-        }
-        items.add(ZarPopups.Item(6, R.drawable.za_l_help, getString(R.string.about)))
-        items.add(ZarPopups.Item(7, R.drawable.za_l_exit, getString(R.string.zar_exit)))
-        ZarPopups.showMenu(this, items) { item ->
-            when (item.id) {
-                1 -> arcExtractAll()
-                2 -> if (actionMode == null) {
-                    actionMode = startSupportActionMode(actionCallback)
-                    actionMode?.title = getString(R.string.selected_count, 0)
-                }
-                3 -> showZarCreate()
-                4 -> startActivity(Intent(this, SettingsActivity::class.java))
-                5 -> showTools()
-                6 -> showZarAbout()
-                7 -> finishAndRemoveTask()
-            }
-        }
-    }
-
-    private fun showZarCreate() {
-        val items = listOf(
-            ZarPopups.Item(1, R.drawable.ic_fab_folder, getString(R.string.new_folder)),
-            ZarPopups.Item(2, R.drawable.ic_fab_file, getString(R.string.new_file)),
-            ZarPopups.Item(3, R.drawable.ic_fab_archive, getString(R.string.compress))
-        )
-        ZarPopups.showMenu(this, items) { item ->
-            when (item.id) {
-                1 -> askText(R.string.new_folder, "") { name -> createItem(name, true) }
-                2 -> askText(R.string.new_file, "New file.txt") { name -> createItem(name, false) }
-                3 -> startArchivePick()
-            }
-        }
-    }
-
-    private fun showZarAbout() {
-        val ver = try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
-        } catch (e: Exception) {
-            ""
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.app_name)
-            .setMessage("Version $ver")
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        val dialog = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_actions, null)
+        view.findViewById<View>(R.id.sheetIcon).visibility = View.GONE
+        view.findViewById<TextView>(R.id.sheetTitle).text = getString(R.string.create_title)
+        view.findViewById<TextView>(R.id.sheetSub).text = currentDir.absolutePath
+        val list = view.findViewById<LinearLayout>(R.id.sheetList)
+        actions.forEach { addSheetRow(dialog, list, it) }
+        showSheet(dialog, view)
     }
 
     // ================================================================ browsing
+
+    private fun closeSearch() {
+        searchItem?.collapseActionView()
+    }
 
     private fun open(dir: File) {
         // without root there is nothing outside the internal storage and the drives
@@ -1050,13 +1014,17 @@ class MainActivity : AppCompatActivity() {
         if (arcSession != null) {
             arcSession = null
             invalidateOptionsMenu()
-            updateFab()
         }
-        collapseFab()
         closeSearch()
         query = ""
         searchResults = null
+        if (page.category != NO_CATEGORY) {
+            page.category = NO_CATEGORY
+            invalidateOptionsMenu()
+        }
+        if (dir != currentDir) chooseType(-1, false)
         currentDir = dir
+        showTab(TAB_FILES)
         refresh(page)
     }
 
@@ -1065,14 +1033,31 @@ class MainActivity : AppCompatActivity() {
         return maxOf(3, (dm.widthPixels / dm.density / 100f).toInt())
     }
 
+    private fun tileSpan(): Int {
+        val dm = resources.displayMetrics
+        return maxOf(2, (dm.widthPixels / dm.density / 190f).toInt())
+    }
+
     private fun applyListMode(pg: Page = page) {
         pg.adapter.refreshPrefs()
         val rv = pg.recycler
         val lm = rv.layoutManager
-        if (prefs.listMode == 2) {
-            if (lm is GridLayoutManager) lm.spanCount = gridSpan() else rv.layoutManager = GridLayoutManager(this, gridSpan())
-        } else if (lm == null || lm is GridLayoutManager) {
-            rv.layoutManager = LinearLayoutManager(this)
+        val mode = prefs.listMode
+        // detailed: folders as tiles next to each other; grid: everything as cells; compact: plain rows
+        val span = when (mode) {
+            2 -> gridSpan()
+            0 -> tileSpan()
+            else -> 1
+        }
+        if (span == 1) {
+            if (lm == null || lm is GridLayoutManager) rv.layoutManager = LinearLayoutManager(this)
+        } else {
+            val grid = lm as? GridLayoutManager ?: GridLayoutManager(this, span).also { rv.layoutManager = it }
+            grid.spanCount = span
+            grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int =
+                    if (mode == 2 || pg.adapter.getItemViewType(position) == FileAdapter.TYPE_FOLDER) 1 else span
+            }
         }
         if (prefs.animations) {
             if (rv.itemAnimator == null) {
@@ -1087,6 +1072,8 @@ class MainActivity : AppCompatActivity() {
     /** Reloads every page (one on the single homepage, two on the swipe homepage). */
     private fun refresh() {
         for (pg in pages) refresh(pg)
+        updateSortChip()
+        if (tab == TAB_HOME && hasAccess()) homeScreen?.refresh()
     }
 
     private fun refresh(pg: Page) {
@@ -1096,6 +1083,20 @@ class MainActivity : AppCompatActivity() {
             pg.gen++
             pg.unreadable = false
             applyEntries(arcEntries(arcNow), false, pg)
+            return
+        }
+        if (pg.category != NO_CATEGORY) {
+            val category = pg.category
+            val request = ++pg.gen
+            pg.unreadable = false
+            updatePathBar(pg)
+            thread(name = "category") {
+                val files = Library.files(applicationContext, category, prefs.showHidden)
+                runOnUiThread {
+                    if (isDestroyed || request != pg.gen || category != pg.category || pg.arc != null) return@runOnUiThread
+                    applyEntries(files, true, pg)
+                }
+            }
             return
         }
         val dir = pg.dir
@@ -1153,21 +1154,29 @@ class MainActivity : AppCompatActivity() {
         val res = pg.results
         if (res != null) {
             val up = upEntry(pg)
-            val shown = zarTypeFilter(res)
+            val shown = typeFiltered(res)
             pg.adapter.submit(if (up != null) listOf(up) + shown else shown, true)
             pg.emptyText.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
             return
         }
-        val list = zarTypeFilter(if (pg.query.isBlank()) pg.all else pg.all.filter { it.name.contains(pg.query, ignoreCase = true) })
+        val list = typeFiltered(if (pg.query.isBlank()) pg.all else pg.all.filter { it.name.contains(pg.query, ignoreCase = true) })
         val up = if (pg.query.isBlank()) upEntry(pg) else null
-        pg.adapter.submit(if (up != null) listOf(up) + list else list, false)
+        // files listed by type come from many folders: each row shows where it is
+        pg.adapter.submit(if (up != null) listOf(up) + list else list, pg.category != NO_CATEGORY && pg.arc == null)
         pg.emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+        // rows cascade in when another folder is shown, not on every refresh
+        val key = "${pg.dir}|${pg.category}|" + list.firstOrNull()?.path?.substringBeforeLast('/')
+        if (pg.query.isBlank() && list.isNotEmpty() && shownKeys.put(pg.recycler, key) != key) {
+            pg.recycler.scheduleLayoutAnimation()
+        }
     }
+
+    private val shownKeys = HashMap<RecyclerView, String>()
 
     /** The ".." row. It is shown everywhere; in search results it leads back to the folder listing. */
     private fun upEntry(pg: Page = page): FileEntry? {
         if (pg.arc != null) return FileEntry(ARC + "..", "..", true, 0L, 0L, "", true)
-        if (!prefs.showUpEntry) return null
+        if (!prefs.showUpEntry || pg.category != NO_CATEGORY) return null
         if (pg.results != null) {
             return FileEntry(pg.dir.absolutePath, "..", true, 0L, 0L, "", true)
         }
@@ -1222,13 +1231,22 @@ class MainActivity : AppCompatActivity() {
             }
             crumb(arcNow.file.name, parts.isEmpty(), 0)
             parts.forEachIndexed { i, name ->
-                pathBar.addView(pathText(">", secondary, false, null, pg, true))
+                pathBar.addView(pathText(">", secondary, false, null, pg))
                 crumb(name, i == parts.size - 1, i + 1)
             }
             pathScroll.post { pathScroll.fullScroll(View.FOCUS_RIGHT) }
             return
         }
         pathBar.removeAllViews()
+        if (pg.category != NO_CATEGORY) {
+            val secondary = attrColor(android.R.attr.textColorSecondary)
+            pathBar.addView(pathText(getString(R.string.nav_home), secondary, false, null, pg).also {
+                it.setOnClickListener { leaveCategory() }
+            })
+            pathBar.addView(pathText(">", secondary, false, null, pg))
+            pathBar.addView(pathText(categoryTitle(pg.category), attrColor(android.R.attr.textColorPrimary), true, null, pg))
+            return
+        }
         val inStorage = pg.dir.absolutePath.startsWith(storageRoot.absolutePath)
         // without root the bar starts at the drive (SD card / USB) the folder is on, never at "/"
         val driveTop = if (inStorage || prefs.rootMode) null else Browse.top(this, prefs, pg.dir)
@@ -1243,7 +1261,7 @@ class MainActivity : AppCompatActivity() {
         val primary = attrColor(android.R.attr.textColorPrimary)
         val secondary = attrColor(android.R.attr.textColorSecondary)
         chain.forEachIndexed { i, f ->
-            if (i > 0) pathBar.addView(pathText(">", secondary, false, null, pg, true))
+            if (i > 0) pathBar.addView(pathText(">", secondary, false, null, pg))
             val label = when {
                 i == 0 && inStorage -> getString(R.string.internal_storage)
                 i == 0 && driveTop != null -> Volumes.removable(this).firstOrNull { it.dir.absolutePath == driveTop.absolutePath }?.label ?: driveTop.name
@@ -1256,23 +1274,13 @@ class MainActivity : AppCompatActivity() {
         pathScroll.post { pathScroll.fullScroll(View.FOCUS_RIGHT) }
     }
 
-    private fun pathText(text: String, color: Int, bold: Boolean, target: File?, pg: Page, separator: Boolean = false): TextView =
+    private fun pathText(text: String, color: Int, bold: Boolean, target: File?, pg: Page): TextView =
         TextView(this).apply {
             this.text = text
-            textSize = 14f
+            textSize = 12f
+            typeface = ResourcesCompat.getFont(this@MainActivity, if (bold) R.font.jbm_bold else R.font.jbm_regular)
             setTextColor(color)
-            if (bold) setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(6), dp(10), dp(6), dp(10))
-            // Calm and Bold show each part of the path as a small chip; Pro keeps plain text
-            val chip = if (separator) 0 else attrResource(R.attr.fzCrumbBackground)
-            if (chip != 0) {
-                setBackgroundResource(chip)
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(dp(1), dp(7), dp(1), dp(7)) }
-            }
+            setPadding(dp(6), dp(8), dp(6), dp(8))
             if (target != null) {
                 setOnClickListener {
                     activatePage(pg)
@@ -1280,12 +1288,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-
-    /** Resource id (drawable / layout) that a theme attribute points to, or 0. */
-    private fun attrResource(attr: Int): Int {
-        val tv = android.util.TypedValue()
-        return if (theme.resolveAttribute(attr, tv, true) && tv.resourceId != 0) tv.resourceId else 0
-    }
 
     private fun attrColor(attr: Int): Int {
         val ta = obtainStyledAttributes(intArrayOf(attr))
@@ -1308,7 +1310,6 @@ class MainActivity : AppCompatActivity() {
             onArcClick(e, arcNow)
             return
         }
-        collapseFab()
         if (e.isUp) {
             if (actionMode == null) open(e.file)
             return
@@ -1330,10 +1331,8 @@ class MainActivity : AppCompatActivity() {
                 1 -> viewContents(arc, type, null)
                 2 -> startExtract(arc, type, parent)
                 3 -> extractFlow(arc, type, FileOps.uniqueTarget(parent, folderName) { it.exists() }, null)
-                else -> if (zar) showZarArchiveSheet(e) else showActionSheet(listOf(e))
+                else -> showActionSheet(listOf(e))
             }
-        } else if (zar && e.ext.lowercase() == "apk") {
-            showZarArchiveSheet(e)
         } else if (prefs.fileAction == 1) {
             showActionSheet(listOf(e))
         } else {
@@ -1347,7 +1346,6 @@ class MainActivity : AppCompatActivity() {
             if (e.isUp || e.isDir) open(e.file)
             return
         }
-        collapseFab()
         if (e.isUp) {
             if (actionMode == null) {
                 if (arcSession != null) arcUp() else open(e.file)
@@ -1362,17 +1360,15 @@ class MainActivity : AppCompatActivity() {
     private fun onItemLongClick(e: FileEntry) {
         if (pick != null) return
         if (e.isUp) {
-            collapseFab()
             if (actionMode == null) actionMode = startSupportActionMode(actionCallback)
             adapter.selectAll()
             if (adapter.selectedCount == 0) {
                 actionMode?.finish()
             } else {
-                actionMode?.title = getString(R.string.selected_count, adapter.selectedCount)
+                updateSelectionTitle()
             }
             return
         }
-        collapseFab()
         if (arcSession != null) {
             if (actionMode != null) {
                 if (!adapter.isSelected(e)) toggle(e)
@@ -1395,8 +1391,15 @@ class MainActivity : AppCompatActivity() {
         if (adapter.selectedCount == 0) {
             actionMode?.finish()
         } else {
-            actionMode?.title = getString(R.string.selected_count, adapter.selectedCount)
+            updateSelectionTitle()
         }
+    }
+
+    private fun updateSelectionTitle() {
+        val selected = adapter.selectedEntries()
+        val bytes = selected.sumOf { if (it.isDir) 0L else it.size }
+        actionMode?.title = getString(R.string.selected_count, adapter.selectedCount)
+        actionMode?.subtitle = if (bytes > 0L) Formatter.formatShortFileSize(this, bytes) else null
     }
 
     // ================================================================ bottom sheet
@@ -1415,24 +1418,27 @@ class MainActivity : AppCompatActivity() {
                 val arc = first.file
                 val parent = arc.parentFile ?: currentDir
                 val folderName = Archives.folderNameFor(first.name)
-                actions.add(SheetAction(R.drawable.ic_view, getString(R.string.view_contents)) {
+                actions.add(SheetAction(R.drawable.ic_view, getString(R.string.view_contents), group = ARCHIVE_GROUP) {
                     viewContents(arc, type, null)
                 })
-                actions.add(SheetAction(R.drawable.ic_unarchive, getString(R.string.extract_here)) {
+                actions.add(SheetAction(R.drawable.ic_unarchive, getString(R.string.extract_here), group = ARCHIVE_GROUP) {
                     startExtract(arc, type, parent)
                 })
-                actions.add(SheetAction(R.drawable.ic_unarchive, getString(R.string.extract_to_folder, folderName)) {
+                actions.add(SheetAction(R.drawable.ic_unarchive, getString(R.string.extract_to_folder, folderName), group = ARCHIVE_GROUP) {
                     extractFlow(arc, type, FileOps.uniqueTarget(parent, folderName) { it.exists() }, null)
                 })
-                actions.add(SheetAction(R.drawable.ic_folder_open, getString(R.string.extract_to_dots)) {
+                actions.add(SheetAction(R.drawable.ic_folder_open, getString(R.string.extract_to_dots), group = ARCHIVE_GROUP) {
                     FolderPicker.show(this, parent, prefs.showHidden) { dest -> startExtract(arc, type, dest) }
                 })
-                actions.add(SheetAction(R.drawable.ic_archive, getString(R.string.rec_action)) {
+                actions.add(SheetAction(R.drawable.ic_check_circle, getString(R.string.test_archive), group = ARCHIVE_GROUP) {
+                    testArchive(arc, type, null)
+                })
+                actions.add(SheetAction(R.drawable.ic_archive, getString(R.string.rec_action), group = ARCHIVE_GROUP) {
                     showRecoveryChooser(arc, type)
                 })
                 // password recovery: only offered for a ZIP that actually needs one
                 if (type == ArchiveType.ZIP && Archives.isEncrypted(arc, type)) {
-                    actions.add(SheetAction(R.drawable.ic_pwd_recovery, getString(R.string.pwd_recovery_action)) {
+                    actions.add(SheetAction(R.drawable.ic_pwd_recovery, getString(R.string.pwd_recovery_action), group = ARCHIVE_GROUP) {
                         startActivity(
                             Intent(this, PasswordRecoveryActivity::class.java)
                                 .putExtra(PasswordRecoveryActivity.EXTRA_ARCHIVE_PATH, arc.absolutePath)
@@ -1474,48 +1480,48 @@ class MainActivity : AppCompatActivity() {
                 actions.add(0, SheetAction(R.drawable.ic_open, getString(R.string.install)) { installBundle(first.file) })
             }
             if (Splitter.isFirstPart(first.name)) {
-                actions.add(SheetAction(R.drawable.ic_archive, getString(R.string.join_parts)) { joinParts(first) })
+                actions.add(SheetAction(R.drawable.ic_archive, getString(R.string.join_parts), group = ARCHIVE_GROUP) { joinParts(first) })
                 val inner = Archives.detect(Splitter.baseName(first.file))
                 if (inner != null) {
-                    actions.add(SheetAction(R.drawable.ic_unarchive, getString(R.string.join_extract)) {
+                    actions.add(SheetAction(R.drawable.ic_unarchive, getString(R.string.join_extract), group = ARCHIVE_GROUP) {
                         joinAndExtract(first, inner)
                     })
                 }
             }
         }
-        actions.add(SheetAction(R.drawable.ic_copy, getString(R.string.copy)) { setClip(items, false) })
-        actions.add(SheetAction(R.drawable.ic_cut, getString(R.string.cut)) { setClip(items, true) })
-        actions.add(SheetAction(R.drawable.ic_delete, getString(R.string.delete)) { confirmDelete(items) })
+        actions.add(SheetAction(R.drawable.ic_copy, getString(R.string.copy), group = QUICK) { setClip(items, false) })
+        actions.add(SheetAction(R.drawable.ic_cut, getString(R.string.move), group = QUICK) { setClip(items, true) })
+        actions.add(SheetAction(R.drawable.ic_delete, getString(R.string.delete), group = DANGER) { confirmDelete(items) })
         if (single) {
-            actions.add(SheetAction(R.drawable.ic_edit, getString(R.string.rename)) { askRename(first) })
+            actions.add(SheetAction(R.drawable.ic_edit, getString(R.string.rename), group = QUICK) { askRename(first) })
         }
-        actions.add(SheetAction(R.drawable.ic_archive, getString(R.string.compress)) { showCompressDialog(items) })
-        actions.add(SheetAction(R.drawable.ic_basket, getString(R.string.basket_add)) { addToBasket(items) })
+        actions.add(SheetAction(R.drawable.ic_archive, getString(R.string.zip), group = QUICK) { showCompressDialog(items) })
+        actions.add(SheetAction(R.drawable.ic_basket, getString(R.string.basket_add), group = MORE) { addToBasket(items) })
         if (single) {
-            actions.add(SheetAction(R.drawable.ic_info, getString(R.string.properties)) {
+            actions.add(SheetAction(R.drawable.ic_info, getString(R.string.properties), group = INFO) {
                 PropertiesDialog.show(this, first)
             })
         } else {
-            actions.add(SheetAction(R.drawable.ic_info, getString(R.string.properties)) {
+            actions.add(SheetAction(R.drawable.ic_info, getString(R.string.properties), group = INFO) {
                 PropertiesDialog.showMulti(this, items)
             })
         }
         if (single && first.isDir) {
-            actions.add(SheetAction(R.drawable.ic_arrow_outward, getString(R.string.gh_push_folder)) {
+            actions.add(SheetAction(R.drawable.ic_arrow_outward, getString(R.string.gh_push_folder), group = MORE) {
                 startActivity(
                     Intent(this, GitHubProjectsActivity::class.java)
                         .putExtra(GitHubProjectsActivity.EXTRA_FOLDER, first.file.absolutePath)
                 )
             })
         }
-        // "Share | Share via Wi-Fi Direct" next to each other in one row
-        val viaWifi = SheetAction(R.drawable.ic_share, getString(R.string.share_wifi_direct)) {
+        val viaWifi = SheetAction(R.drawable.ic_share, getString(R.string.share_wifi_direct), group = MORE) {
             startActivity(
                 Intent(this, WifiDirectActivity::class.java)
                     .putExtra(WifiDirectActivity.EXTRA_PATHS, items.map { it.file.absolutePath }.toTypedArray())
             )
         }
-        actions.add(SheetAction(R.drawable.ic_share, getString(R.string.share), pair = viaWifi) { shareItems(items) })
+        actions.add(SheetAction(R.drawable.ic_share, getString(R.string.share), group = QUICK) { shareItems(items) })
+        actions.add(viaWifi)
 
         presentSheet(items, actions)
     }
@@ -1524,13 +1530,8 @@ class MainActivity : AppCompatActivity() {
         val single = items.size == 1
         val first = items[0]
         val dialog = BottomSheetDialog(this)
-        val view = layoutInflater.inflate(if (zar) R.layout.sheet_zar else R.layout.sheet_actions, null)
+        val view = layoutInflater.inflate(R.layout.sheet_actions, null)
         val titleView = view.findViewById<TextView>(R.id.sheetTitle)
-        if (zar) {
-            titleView.text = if (single) first.name else getString(R.string.selected_count, items.size)
-            fillZarSheet(dialog, view, actions)
-            return
-        }
         val iconView = view.findViewById<ImageView>(R.id.sheetIcon)
         val subView = view.findViewById<TextView>(R.id.sheetSub)
         if (single) {
@@ -1541,157 +1542,92 @@ class MainActivity : AppCompatActivity() {
             subView.text = when {
                 first.isDir -> date
                 date.isEmpty() -> Formatter.formatShortFileSize(this, first.size)
-                else -> Formatter.formatShortFileSize(this, first.size) + "  |  " + date
+                else -> Formatter.formatShortFileSize(this, first.size) + "  ·  " + date
             }
         } else {
-            iconView.setImageResource(R.drawable.ic_check_circle)
+            iconView.setImageResource(R.drawable.ic_check_tile)
             titleView.text = getString(R.string.selected_count, items.size)
             val folders = items.count { it.isDir }
             subView.text = getString(R.string.items_summary, items.size - folders, folders)
         }
-        val list = view.findViewById<LinearLayout>(R.id.sheetList)
-        for (a in actions) {
-            val pair = a.pair
-            if (pair != null) {
-                val prow = layoutInflater.inflate(R.layout.item_sheet_pair, list, false)
-                prow.findViewById<ImageView>(R.id.pairLeftIcon).setImageResource(a.icon)
-                prow.findViewById<TextView>(R.id.pairLeftLabel).text = a.label
-                prow.findViewById<ImageView>(R.id.pairRightIcon).setImageResource(pair.icon)
-                prow.findViewById<TextView>(R.id.pairRightLabel).text = pair.label
-                prow.findViewById<View>(R.id.pairLeft).setOnClickListener {
-                    dialog.dismiss()
-                    a.action()
-                }
-                prow.findViewById<View>(R.id.pairRight).setOnClickListener {
-                    dialog.dismiss()
-                    pair.action()
-                }
-                list.addView(prow)
-                continue
-            }
-            val row = layoutInflater.inflate(R.layout.item_sheet_action, list, false)
-            row.findViewById<ImageView>(R.id.actionIcon).setImageResource(a.icon)
-            row.findViewById<TextView>(R.id.actionLabel).text = a.label
-            val trailing = row.findViewById<ImageView>(R.id.actionTrailing)
-            if (a.trailingIcon != 0 && a.onTrailing != null) {
-                trailing.setImageResource(a.trailingIcon)
-                trailing.visibility = View.VISIBLE
-                trailing.setOnClickListener {
-                    dialog.dismiss()
-                    a.onTrailing.invoke()
-                }
-            }
-            row.setOnClickListener {
+        val info = view.findViewById<View>(R.id.sheetInfo)
+        actions.firstOrNull { it.group == INFO }?.let { a ->
+            info.visibility = View.VISIBLE
+            info.setOnClickListener {
                 dialog.dismiss()
                 a.action()
             }
-            list.addView(row)
         }
+
+        val quick = view.findViewById<LinearLayout>(R.id.sheetQuick)
+        for (a in actions.filter { it.group == QUICK }) {
+            val cell = layoutInflater.inflate(R.layout.item_sheet_quick, quick, false)
+            cell.findViewById<ImageView>(R.id.actionIcon).setImageResource(a.icon)
+            cell.findViewById<TextView>(R.id.actionLabel).text = a.label
+            cell.setOnClickListener {
+                dialog.dismiss()
+                a.action()
+            }
+            quick.addView(cell)
+        }
+
+        val list = view.findViewById<LinearLayout>(R.id.sheetList)
+        fun section(title: Int, rows: List<SheetAction>) {
+            if (rows.isEmpty()) return
+            if (title != 0) {
+                list.addView(TextView(this).apply {
+                    setText(title)
+                    textSize = 12f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.fz_muted))
+                    setPadding(dp(22), dp(14), dp(22), dp(4))
+                })
+            }
+            rows.forEach { addSheetRow(dialog, list, it) }
+        }
+        section(0, actions.filter { it.group == MAIN })
+        section(R.string.sheet_archive, actions.filter { it.group == ARCHIVE_GROUP })
+        section(R.string.sheet_more, actions.filter { it.group == MORE || it.group == DANGER })
+        showSheet(dialog, view)
+    }
+
+    private fun addSheetRow(dialog: BottomSheetDialog, list: LinearLayout, a: SheetAction) {
+        val row = layoutInflater.inflate(R.layout.item_sheet_action, list, false)
+        val icon = row.findViewById<ImageView>(R.id.actionIcon)
+        val label = row.findViewById<TextView>(R.id.actionLabel)
+        icon.setImageResource(a.icon)
+        label.text = a.label
+        if (a.group == DANGER) {
+            val accent = ContextCompat.getColor(this, R.color.fz_accent)
+            icon.setColorFilter(accent)
+            label.setTextColor(accent)
+        }
+        val trailing = row.findViewById<ImageView>(R.id.actionTrailing)
+        if (a.trailingIcon != 0 && a.onTrailing != null) {
+            trailing.setImageResource(a.trailingIcon)
+            trailing.visibility = View.VISIBLE
+            trailing.setOnClickListener {
+                dialog.dismiss()
+                a.onTrailing.invoke()
+            }
+        }
+        row.setOnClickListener {
+            dialog.dismiss()
+            a.action()
+        }
+        list.addView(row)
+    }
+
+    private fun showSheet(dialog: BottomSheetDialog, view: View) {
         dialog.setContentView(view)
         dialog.show()
         dialog.behavior.skipCollapsed = true
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-    }
-
-
-
-    /** Rows of the ZArchiver bottom menu (52dp, 24dp icon, 18sp text, optional arrow on the right). */
-    private fun fillZarSheet(dialog: BottomSheetDialog, view: View, actions: List<SheetAction>) {
-        val list = view.findViewById<LinearLayout>(R.id.sheetList)
-        val tint = ContextCompat.getColor(this, R.color.zar_sheet_text)
-        fun addRow(a: SheetAction) {
-            val row = layoutInflater.inflate(R.layout.item_sheet_zar, list, false)
-            val icon = row.findViewById<ImageView>(R.id.actionIcon)
-            icon.setImageResource(a.icon)
-            icon.setColorFilter(tint)
-            row.findViewById<TextView>(R.id.actionLabel).text = a.label
-            val trailing = row.findViewById<ImageView>(R.id.actionTrailing)
-            if (a.trailingIcon != 0 && a.onTrailing != null) {
-                trailing.setImageResource(a.trailingIcon)
-                trailing.setColorFilter(tint)
-                trailing.visibility = View.VISIBLE
-                trailing.setOnClickListener {
-                    dialog.dismiss()
-                    a.onTrailing.invoke()
-                }
-            }
-            row.setOnClickListener {
-                dialog.dismiss()
-                a.action()
-            }
-            list.addView(row)
-        }
-        for (a in actions) {
-            addRow(a)
-            a.pair?.let { addRow(it) }
-        }
-        dialog.setContentView(view)
-        dialog.show()
-        dialog.behavior.skipCollapsed = true
-        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        // the sheet draws its own rounded background
-        dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            ?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-    }
-
-    /** Tap on an archive or an APK, the same menu as ZArchiver: View, Extract here / to ./name/ / ..., Test, Compress. */
-    private fun showZarArchiveSheet(e: FileEntry) {
-        val isApk = e.ext.lowercase() == "apk"
-        val type = if (isApk) ArchiveType.ZIP else (Archives.detect(e) ?: return)
-        val arc = e.file
-        val parent = arc.parentFile ?: currentDir
-        val folderName = Archives.folderNameFor(e.name)
-        val actions = ArrayList<SheetAction>()
-        if (isApk || ApkInstaller.isBundle(e.name)) {
-            actions.add(SheetAction(R.drawable.za_l_launch, getString(R.string.install)) {
-                if (ApkInstaller.isBundle(e.name)) installBundle(arc) else openFile(e)
-            })
-        }
-        if (isApk) {
-            actions.add(SheetAction(R.drawable.za_l_visibility, getString(R.string.zar_view_item)) { viewContents(arc, type, null) })
-        } else {
-            // View, with the arrow on the right = open with another app
-            actions.add(
-                SheetAction(R.drawable.za_l_visibility, getString(R.string.zar_view_item), R.drawable.za_l_extend,
-                    { openWithIntent(arc, true) }) { viewContents(arc, type, null) }
-            )
-        }
-        actions.add(SheetAction(R.drawable.za_l_upload, getString(R.string.extract_here)) { startExtract(arc, type, parent) })
-        actions.add(SheetAction(R.drawable.za_l_upload, getString(R.string.zar_extract_to)) {
-            extractFlow(arc, type, FileOps.uniqueTarget(parent, folderName) { it.exists() }, null)
-        })
-        actions.add(SheetAction(R.drawable.za_l_upload, getString(R.string.zar_extract_dots)) {
-            FolderPicker.show(this, parent, prefs.showHidden) { dest -> startExtract(arc, type, dest) }
-        })
-        actions.add(SheetAction(R.drawable.za_l_checkbox, getString(R.string.zar_test)) { testArchive(arc, type, null) })
-        if (isApk) {
-            actions.add(SheetAction(R.drawable.za_l_download, getString(R.string.zar_compress_zip)) { quickCompress(e, ArchiveType.ZIP) })
-            actions.add(SheetAction(R.drawable.za_l_download, getString(R.string.zar_compress_7z)) { quickCompress(e, ArchiveType.SEVENZ) })
-        }
-        actions.add(SheetAction(R.drawable.za_l_download, getString(R.string.zar_compress_dots)) { showCompressDialog(listOf(e)) })
-        if (!isApk) {
-            // kept from Filezy: repair a damaged archive
-            actions.add(SheetAction(R.drawable.za_l_archive, getString(R.string.rec_action)) { showRecoveryChooser(arc, type) })
-        }
-        presentSheet(listOf(e), actions)
-    }
-
-    /** "Compress to *.zip / *.7z": one tap, next to the file, default level, no password. */
-    private fun quickCompress(e: FileEntry, type: ArchiveType) {
-        val dir = e.file.parentFile ?: currentDir
-        val base = if (e.isDir) e.name else e.name.substringBeforeLast('.', e.name)
-        val out = FileOps.uniqueTarget(dir, base + type.ext) { it.exists() || File(it.path + ".001").exists() }
-        val level = if (type == ArchiveType.SEVENZ) prefs.sevenZLevel else prefs.zipLevel
-        requestNotificationPermission()
-        JobQueue.enqueue(this, getString(R.string.compressing) + " " + out.name, "compress", CompressMeta(listOf(e))) { job ->
-            Archives.compress(listOf(e.file), out, type, level, null, job, 0L, prefs.zipEncryption)
-            null
-        }
     }
 
     /** "Test": reads every file in the archive and checks it (ZIP: CRC check without writing anything). */
     private fun testArchive(arc: File, type: ArchiveType, pw: String?) {
-        runJob(R.string.zar_testing, { job ->
+        runJob(R.string.test_running, { job ->
             if (type == ArchiveType.ZIP) {
                 val zf = net.lingala.zip4j.ZipFile(arc)
                 if (zf.isEncrypted) {
@@ -1715,7 +1651,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }) { r ->
-            r.onSuccess { toast(R.string.zar_test_ok) }.onFailure { t ->
+            r.onSuccess { toast(R.string.test_ok) }.onFailure { t ->
                 when (t) {
                     is PasswordRequired -> askPassword(false) { testArchive(arc, type, it) }
                     is WrongPassword -> askPassword(true) { testArchive(arc, type, it) }
@@ -2094,48 +2030,6 @@ class MainActivity : AppCompatActivity() {
         refresh()
     }
 
-    // ================================================================ floating button
-
-    private fun expandFab() {
-        fabOpen = true
-        fabMain.animate().rotation(45f).setDuration(150).start()
-        fabFile.show()
-        fabArchive.show()
-        fabFolder.show()
-        fabGit.show()
-    }
-
-    private fun collapseFab() {
-        if (!fabOpen) return
-        fabOpen = false
-        fabMain.animate().rotation(0f).setDuration(150).start()
-        fabFolder.hide()
-        fabArchive.hide()
-        fabFile.hide()
-        fabGit.hide()
-    }
-
-    private fun resetFab() {
-        fabOpen = false
-        fabMain.rotation = 0f
-        fabFolder.visibility = View.GONE
-        fabArchive.visibility = View.GONE
-        fabFile.visibility = View.GONE
-        fabGit.visibility = View.GONE
-    }
-
-    private fun updateFab() {
-        val show = prefs.fabEnabled && permissionView.visibility != View.VISIBLE && actionMode == null &&
-            pasteBar.visibility != View.VISIBLE && arcSession == null && pick == null
-        fabContainer.alpha = if (prefs.fabTransparent) 0.6f else 1f
-        if (show) {
-            fabContainer.visibility = View.VISIBLE
-        } else {
-            resetFab()
-            fabContainer.visibility = View.GONE
-        }
-    }
-
     /** "New archive": enter selection mode, the Compress icon on top then creates the archive. */
     private fun startArchivePick() {
         archivePickMode = true
@@ -2184,8 +2078,18 @@ class MainActivity : AppCompatActivity() {
             arcUp()
             return
         }
+        if (page.category != NO_CATEGORY) {
+            leaveCategory()
+            return
+        }
         val parent = currentDir.parentFile
-        if (parent != null && Browse.canGoUp(this, prefs, currentDir)) open(parent) else showPlaces()
+        if (currentDir != storageRoot && parent != null && Browse.canGoUp(this, prefs, currentDir)) {
+            open(parent)
+        } else if (pick == null) {
+            showTab(TAB_HOME)
+        } else {
+            showPlaces()
+        }
     }
 
     private fun spaceText(f: File): String = try {
@@ -2403,8 +2307,18 @@ class MainActivity : AppCompatActivity() {
         clipCut = cut
         actionMode?.finish()
         updatePasteInfo()
-        pasteBar.visibility = View.VISIBLE
-        updateFab()
+        showPasteTarget()
+    }
+
+    /** Something was put on the clipboard: show the list where it can be pasted. */
+    private fun showPasteTarget() {
+        if (tab != TAB_FILES) showTab(TAB_FILES)
+        updatePasteBar()
+    }
+
+    private fun updatePasteBar() {
+        val show = clip.isNotEmpty() && tab == TAB_FILES && actionMode == null && pick == null
+        pasteBar.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun clearClip() {
@@ -2412,7 +2326,6 @@ class MainActivity : AppCompatActivity() {
         arcClip = null
         clipCut = false
         pasteBar.visibility = View.GONE
-        updateFab()
     }
 
     private fun updatePasteInfo() {
@@ -2431,8 +2344,7 @@ class MainActivity : AppCompatActivity() {
         clip = (clip + items).distinctBy { it.path }
         actionMode?.finish()
         updatePasteInfo()
-        pasteBar.visibility = View.VISIBLE
-        updateFab()
+        showPasteTarget()
         Toast.makeText(this, getString(R.string.basket_added, clip.size), Toast.LENGTH_SHORT).show()
     }
 
@@ -2460,48 +2372,10 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showTools() {
-        val names = arrayOf(
-            getString(R.string.tool_junk),
-            getString(R.string.tool_compare),
-            getString(R.string.tool_apk),
-            getString(R.string.tool_dup),
-            getString(R.string.tool_wifi_direct),
-            getString(R.string.tool_github),
-            getString(R.string.tool_drive),
-            getString(R.string.tool_web),
-            getString(R.string.tool_automation)
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.tools)
-            .setItems(names) { _, i ->
-                when (i) {
-                    0 -> startActivity(Intent(this, JunkCleanerActivity::class.java))
-                    1 -> startCompare()
-                    2 -> startActivity(Intent(this, ApkManagerActivity::class.java))
-                    3 -> startActivity(
-                        Intent(this, DuplicateFinderActivity::class.java)
-                            .putExtra(DuplicateFinderActivity.EXTRA_ROOT, currentDir.absolutePath)
-                    )
-                    4 -> startActivity(Intent(this, WifiDirectActivity::class.java))
-                    5 -> startActivity(Intent(this, GitHubProjectsActivity::class.java))
-                    6 -> startActivity(Intent(this, DriveBackupActivity::class.java))
-                    7 -> {
-                        val web = Intent(this, HttpServerActivity::class.java)
-                        if (!WebHost.running) web.putExtra(HttpServerActivity.EXTRA_ROOT, currentDir.absolutePath)
-                        startActivity(web)
-                    }
-                    8 -> startActivity(Intent(this, AutomationActivity::class.java))
-                }
-            }
-            .show()
-    }
-
     // ================================================================ folder picking (normal file list, Cancel / Select)
 
     private fun startPick(title: String, start: File, returnDir: File, onPick: (File) -> Unit) {
         actionMode?.finish()
-        collapseFab()
         closeSearch()
         query = ""
         searchResults = null
@@ -2515,8 +2389,9 @@ class MainActivity : AppCompatActivity() {
         pickBar.visibility = View.VISIBLE
         pasteBar.visibility = View.GONE
         selectionBar.visibility = View.GONE
+        bottomNav.visibility = View.GONE
+        chooseType(-1, false)
         adapter.pickMode = true
-        updateFab()
         invalidateOptionsMenu()
         open(if (start.isDirectory) start else storageRoot)
     }
@@ -2526,9 +2401,9 @@ class MainActivity : AppCompatActivity() {
         pick = null
         pickBanner.visibility = View.GONE
         pickBar.visibility = View.GONE
-        pasteBar.visibility = if (clip.isNotEmpty()) View.VISIBLE else View.GONE
+        bottomNav.visibility = View.VISIBLE
+        updatePasteBar()
         adapter.pickMode = false
-        updateFab()
         invalidateOptionsMenu()
         if (restoreDir) open(p.returnDir)
     }
@@ -2569,6 +2444,12 @@ class MainActivity : AppCompatActivity() {
         val arcNow = arcSession
         if (arcNow != null) {
             pasteIntoArchive(arcNow)
+            return
+        }
+        if (page.category != NO_CATEGORY) {
+            // a list of files by type is not a folder: go to one first
+            open(storageRoot)
+            toast(R.string.paste_choose_folder)
             return
         }
         val ac = arcClip
@@ -2772,21 +2653,22 @@ class MainActivity : AppCompatActivity() {
 
     /** Inside an archive: Copy and Delete stay, Cut goes away; ZIP-only editing is hidden for other formats. */
     private fun styleSelectionBar(arcMode: Boolean) {
-        findViewById<View>(R.id.selCut).visibility = if (arcMode) View.GONE else View.VISIBLE
+        for (id in intArrayOf(R.id.selCut, R.id.selCompress, R.id.selShare)) {
+            findViewById<View>(id).visibility = if (arcMode) View.GONE else View.VISIBLE
+        }
         val editable = arcSession?.type == ArchiveType.ZIP
         findViewById<View>(R.id.selDelete).visibility = if (arcMode && !editable) View.GONE else View.VISIBLE
     }
 
     private fun enterArchive(s: ArcSession) {
-        collapseFab()
         actionMode?.finish()
         closeSearch()
         query = ""
         searchResults = null
         pruneArcView(s)
         arcSession = s
+        showTab(TAB_FILES)
         invalidateOptionsMenu()
-        updateFab()
         refresh()
     }
 
@@ -2796,7 +2678,6 @@ class MainActivity : AppCompatActivity() {
         query = ""
         arcSession = null
         invalidateOptionsMenu()
-        updateFab()
         refresh()
     }
 
@@ -2856,7 +2737,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onArcClick(e: FileEntry, s: ArcSession) {
-        collapseFab()
         if (e.isUp) {
             if (actionMode == null) arcUp()
             return
@@ -3001,7 +2881,7 @@ class MainActivity : AppCompatActivity() {
         clipCut = false
         actionMode?.finish()
         updatePasteInfo()
-        pasteBar.visibility = View.VISIBLE
+        showPasteTarget()
         // copy done: leave the archive view and go back to the folder list, ready to paste
         leaveArchive()
     }
@@ -3169,19 +3049,19 @@ class MainActivity : AppCompatActivity() {
                 })
             }
         }
-        actions.add(SheetAction(R.drawable.ic_copy, getString(R.string.copy)) { arcCopyEntries(s, items) })
+        actions.add(SheetAction(R.drawable.ic_copy, getString(R.string.copy), group = QUICK) { arcCopyEntries(s, items) })
         if (editable) {
-            actions.add(SheetAction(R.drawable.ic_delete, getString(R.string.delete)) { confirmArcDelete(s, items) })
+            actions.add(SheetAction(R.drawable.ic_delete, getString(R.string.delete), group = DANGER) { confirmArcDelete(s, items) })
             if (single) {
-                actions.add(SheetAction(R.drawable.ic_edit, getString(R.string.rename)) { askArcRename(s, first) })
+                actions.add(SheetAction(R.drawable.ic_edit, getString(R.string.rename), group = QUICK) { askArcRename(s, first) })
             }
         }
-        actions.add(SheetAction(R.drawable.ic_info, getString(R.string.properties)) {
+        actions.add(SheetAction(R.drawable.ic_info, getString(R.string.properties), group = INFO) {
             if (single) showArcInfo(first, s) else showArcInfoMulti(s, items)
         })
         if (single) {
             if (!first.isDir) {
-                actions.add(SheetAction(R.drawable.ic_share, getString(R.string.share)) {
+                actions.add(SheetAction(R.drawable.ic_share, getString(R.string.share), group = QUICK) {
                     extractArcEntry(first, s) { f -> shareFiles(listOf(f.toEntry())) }
                 })
             }
@@ -3220,12 +3100,24 @@ class MainActivity : AppCompatActivity() {
         sb.append(getString(R.string.selected_count, items.size)).append('\n')
         sb.append(getString(R.string.items_summary, items.size - folders, folders)).append('\n')
         sb.append("Archive: ").append(s.file.name).append('\n')
-        sb.append(getString(R.string.prop_total)).append(": ")
-            .append(Formatter.formatFileSize(this, total)).append(" (").append(total).append(" B)\n")
-        sb.append(getString(R.string.prop_contents, files, dirs.size))
+        showSizedInfo(sb.toString(), getString(R.string.prop_total), total, getString(R.string.prop_contents, files, dirs.size))
+    }
+
+    /** An Information dialog with text above and below the size line (which has the unit pill). */
+    private fun showSizedInfo(head: String, label: String, bytes: Long, tail: String) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(16), dp(24), dp(8))
+        }
+        fun line(t: String) {
+            if (t.isNotBlank()) box.addView(TextView(this).apply { setTextIsSelectable(true); text = t.trim() })
+        }
+        line(head)
+        box.addView(SizeInfo(this, label).also { it.bytes = bytes }.view)
+        line(tail)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.properties)
-            .setMessage(sb.toString())
+            .setView(box)
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
@@ -3235,15 +3127,17 @@ class MainActivity : AppCompatActivity() {
         sb.append("Name: ").append(e.name).append('\n')
         sb.append("Path: ").append(e.path.removePrefix(ARC)).append('\n')
         sb.append("Archive: ").append(s.file.name).append('\n')
-        if (e.isDir) {
-            sb.append("Items: ").append(maxOf(e.count, 0)).append('\n')
+        if (e.isDir) sb.append("Items: ").append(maxOf(e.count, 0)).append('\n')
+        val modified = if (e.modified > 0L) {
+            "Modified: " + SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(e.modified))
         } else {
-            sb.append("Size: ").append(Formatter.formatFileSize(this, e.size)).append('\n')
+            ""
         }
-        if (e.modified > 0L) {
-            sb.append("Modified: ")
-                .append(SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(e.modified)))
+        if (!e.isDir) {
+            showSizedInfo(sb.toString(), getString(R.string.prop_size), e.size, modified)
+            return
         }
+        sb.append(modified)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.properties)
             .setMessage(sb.toString().trimEnd())
@@ -3276,116 +3170,46 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCompressDialog(items: List<FileEntry>) {
         if (items.isEmpty()) return
-        val v = layoutInflater.inflate(R.layout.dialog_compress, null)
-        val nameEt = v.findViewById<EditText>(R.id.c_name)
-        val formatSp = v.findViewById<Spinner>(R.id.c_format)
-        val levelSp = v.findViewById<Spinner>(R.id.c_level)
-        val passEt = v.findViewById<EditText>(R.id.c_pass)
-        val encSp = v.findViewById<Spinner>(R.id.c_enc)
-        val deleteCb = v.findViewById<CheckBox>(R.id.c_delete)
-        // old saved prefs could be 3 (AES-256 under the old 4-option list); coerceIn(0, 2) below folds
-        // that, and the removed AES-192 at 2, both down to the last entry, which is AES-256 either way
-        encSp.setSelection(prefs.zipEncryption.coerceIn(0, 2))
-        deleteCb.isChecked = prefs.deleteAfterCompress
-        val splitSp = v.findViewById<Spinner>(R.id.c_split)
-        val splitEt = v.findViewById<EditText>(R.id.c_split_custom)
-        // No, 100 MB, 650 MB, 1 GB, 2 GB, 4 GB (max FAT32 file), custom
-        val mb = 1024L * 1024L
-        val splitSizes = longArrayOf(0L, 100 * mb, 650 * mb, 1024 * mb, 2048 * mb, 4096 * mb - 1, -1L)
-        splitSp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                splitEt.visibility = if (splitSizes[pos] < 0) View.VISIBLE else View.GONE
-            }
-
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
-        val types = listOf(
-            ArchiveType.ZIP, ArchiveType.SEVENZ, ArchiveType.TAR,
-            ArchiveType.TAR_GZ, ArchiveType.TAR_BZ2, ArchiveType.TAR_XZ
-        )
-        levelSp.setSelection(prefs.zipLevel.coerceIn(0, 5))
-
         val first = items[0]
-        val base = if (items.size == 1) {
-            if (first.isDir) first.name else first.name.substringBeforeLast('.', first.name)
-        } else {
-            currentDir.name.ifEmpty { "archive" }
-        }
-        nameEt.setText(base)
-
-        formatSp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                passEt.isEnabled = types[pos] == ArchiveType.ZIP
-                encSp.isEnabled = passEt.isEnabled
-                if (!passEt.isEnabled) passEt.setText("")
-                val lv = if (types[pos] == ArchiveType.SEVENZ) prefs.sevenZLevel else prefs.zipLevel
-                levelSp.setSelection(lv.coerceIn(0, 5))
+        CompressScreen.show(this, prefs, items, currentDir) { o ->
+            val type = o.type
+            val level = o.level
+            val pw = o.password
+            val encryption = o.encryption
+            val volumeBytes = o.volumeBytes
+            val deleteSources = o.deleteSources
+            val sources = items.map { it.file }
+            val here = if (tab != TAB_FILES || page.category != NO_CATEGORY) first.file.parentFile ?: currentDir else currentDir
+            val dir = if (prefs.useArchiveFolder && prefs.archiveFolder.isNotEmpty()) {
+                File(prefs.archiveFolder).also { it.mkdirs() }
+            } else {
+                here
             }
-
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.compress)
-            .setView(v)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val name = nameEt.text.toString().trim()
-                if (name.isEmpty() || name.contains('/')) return@setPositiveButton
-                val type = types[formatSp.selectedItemPosition]
-                val level = levelSp.selectedItemPosition
-                val encryption = encSp.selectedItemPosition
-                val deleteSources = deleteCb.isChecked
-                prefs.deleteAfterCompress = deleteSources
-                if (type == ArchiveType.ZIP) {
-                    prefs.zipLevel = level
-                    prefs.zipEncryption = encryption
-                } else if (type == ArchiveType.SEVENZ) {
-                    prefs.sevenZLevel = level
-                }
-                val pw = passEt.text.toString().ifEmpty { null }
-                var volume = splitSizes[splitSp.selectedItemPosition]
-                if (volume < 0) {
-                    val customMb = splitEt.text.toString().toLongOrNull() ?: 0L
-                    if (customMb <= 0L) {
-                        toast(R.string.split_custom_invalid)
-                        return@setPositiveButton
-                    }
-                    volume = customMb * mb
-                }
-                val volumeBytes = volume
-                val sources = items.map { it.file }
-                val dir = if (prefs.useArchiveFolder && prefs.archiveFolder.isNotEmpty()) {
-                    File(prefs.archiveFolder).also { it.mkdirs() }
-                } else {
-                    currentDir
-                }
-                val out = FileOps.uniqueTarget(dir, name + type.ext) {
-                    it.exists() || File(it.path + ".001").exists()
-                }
-                actionMode?.finish()
-                requestNotificationPermission()
-                JobQueue.enqueue(
-                    this,
-                    getString(R.string.compressing) + " " + out.name,
-                    "compress",
-                    CompressMeta(items)
-                ) { job ->
-                    Archives.compress(sources, out, type, level, pw, job, volumeBytes, encryption)
-                    // only reached when the archive was created successfully
-                    if (deleteSources) {
-                        for (f in sources) {
-                            job.check()
-                            if (FileOps.isInside(out, f)) continue // never delete the folder that holds the new archive
-                            job.report(f.name, 0, 0)
-                            val viaRoot = rootAllowed(f.path, true) && f.parentFile?.canWrite() != true
-                            if (viaRoot) RootShell.delete(f.path) else FileOps.delete(f, job)
-                        }
-                    }
-                    null
-                }
+            val out = FileOps.uniqueTarget(dir, o.name + type.ext) {
+                it.exists() || File(it.path + ".001").exists()
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+            actionMode?.finish()
+            requestNotificationPermission()
+            JobQueue.enqueue(
+                this,
+                getString(R.string.compressing) + " " + out.name,
+                "compress",
+                CompressMeta(items)
+            ) { job ->
+                Archives.compress(sources, out, type, level, pw, job, volumeBytes, encryption)
+                // only reached when the archive was created successfully
+                if (deleteSources) {
+                    for (f in sources) {
+                        job.check()
+                        if (FileOps.isInside(out, f)) continue // never delete the folder that holds the new archive
+                        job.report(f.name, 0, 0)
+                        val viaRoot = rootAllowed(f.path, true) && f.parentFile?.canWrite() != true
+                        if (viaRoot) RootShell.delete(f.path) else FileOps.delete(f, job)
+                    }
+                }
+                null
+            }
+        }
     }
 
     // ================================================================ jobs / dialogs

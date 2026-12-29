@@ -96,7 +96,6 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         val reqPath = intent.getStringExtra(EXTRA_PATH) ?: ""
         file = File(reqPath)
         if (RootFiles.needsRoot(prefs, reqPath)) {

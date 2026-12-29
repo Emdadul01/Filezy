@@ -55,6 +55,8 @@ class DualPaneActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_DIR = "dir"
+        /** Opened from the Tools tab: stays open even when the homepage setting is a single page. */
+        const val EXTRA_AS_TOOL = "as_tool"
         private const val MAX_TABS = 8
         private const val DROP_TINT = 0x221E88E5
         private const val SIDE_MIN_DP = 340
@@ -401,7 +403,6 @@ class DualPaneActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         appliedKey = Appearance.key(prefs)
         setContentView(R.layout.activity_dual)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
@@ -499,7 +500,7 @@ class DualPaneActivity : AppCompatActivity() {
             recreate()
             return
         }
-        if (prefs.homeLayout == 0 || prefs.homeLayout == 3) {
+        if ((prefs.homeLayout == 0 || prefs.homeLayout == 3) && !intent.getBooleanExtra(EXTRA_AS_TOOL, false)) {
             leaveToSinglePage()
             return
         }
@@ -1220,118 +1221,48 @@ class DualPaneActivity : AppCompatActivity() {
     // ================================================================ compress
 
     private fun showCompressDialog(items: List<FileEntry>, currentDir: File) {
-        if (items.isEmpty()) return
-        val v = layoutInflater.inflate(R.layout.dialog_compress, null)
-        val nameEt = v.findViewById<EditText>(R.id.c_name)
-        val formatSp = v.findViewById<Spinner>(R.id.c_format)
-        val levelSp = v.findViewById<Spinner>(R.id.c_level)
-        val passEt = v.findViewById<EditText>(R.id.c_pass)
-        val encSp = v.findViewById<Spinner>(R.id.c_enc)
-        val deleteCb = v.findViewById<CheckBox>(R.id.c_delete)
-        encSp.setSelection(prefs.zipEncryption.coerceIn(0, 2)) // AES-192 removed, see Archives.compress()
-        deleteCb.isChecked = prefs.deleteAfterCompress
-        val splitSp = v.findViewById<Spinner>(R.id.c_split)
-        val splitEt = v.findViewById<EditText>(R.id.c_split_custom)
-        val mb = 1024L * 1024L
-        val splitSizes = longArrayOf(0L, 100 * mb, 650 * mb, 1024 * mb, 2048 * mb, 4096 * mb - 1, -1L)
-        splitSp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                splitEt.visibility = if (splitSizes[pos] < 0) View.VISIBLE else View.GONE
+        CompressScreen.show(this, prefs, items, currentDir) { o ->
+            val type = o.type
+            val level = o.level
+            val pw = o.password
+            val encryption = o.encryption
+            val volumeBytes = o.volumeBytes
+            val deleteSources = o.deleteSources
+            val sources = items.map { it.file }
+            val dir = if (prefs.useArchiveFolder && prefs.archiveFolder.isNotEmpty()) {
+                File(prefs.archiveFolder).also { it.mkdirs() }
+            } else {
+                currentDir
             }
-
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
-        val types = listOf(
-            ArchiveType.ZIP, ArchiveType.SEVENZ, ArchiveType.TAR,
-            ArchiveType.TAR_GZ, ArchiveType.TAR_BZ2, ArchiveType.TAR_XZ
-        )
-        levelSp.setSelection(prefs.zipLevel.coerceIn(0, 5))
-
-        val first = items[0]
-        val base = if (items.size == 1) {
-            if (first.isDir) first.name else first.name.substringBeforeLast('.', first.name)
-        } else {
-            currentDir.name.ifEmpty { "archive" }
-        }
-        nameEt.setText(base)
-
-        formatSp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                passEt.isEnabled = types[pos] == ArchiveType.ZIP
-                encSp.isEnabled = passEt.isEnabled
-                if (!passEt.isEnabled) passEt.setText("")
-                val lv = if (types[pos] == ArchiveType.SEVENZ) prefs.sevenZLevel else prefs.zipLevel
-                levelSp.setSelection(lv.coerceIn(0, 5))
+            val out = FileOps.uniqueTarget(dir, o.name + type.ext) {
+                it.exists() || File(it.path + ".001").exists()
             }
-
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.compress)
-            .setView(v)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val name = nameEt.text.toString().trim()
-                if (name.isEmpty() || name.contains('/')) return@setPositiveButton
-                val type = types[formatSp.selectedItemPosition]
-                val level = levelSp.selectedItemPosition
-                val encryption = encSp.selectedItemPosition
-                val deleteSources = deleteCb.isChecked
-                prefs.deleteAfterCompress = deleteSources
-                if (type == ArchiveType.ZIP) {
-                    prefs.zipLevel = level
-                    prefs.zipEncryption = encryption
-                } else if (type == ArchiveType.SEVENZ) {
-                    prefs.sevenZLevel = level
-                }
-                val pw = passEt.text.toString().ifEmpty { null }
-                var volume = splitSizes[splitSp.selectedItemPosition]
-                if (volume < 0) {
-                    val customMb = splitEt.text.toString().toLongOrNull() ?: 0L
-                    if (customMb <= 0L) {
-                        toast(R.string.split_custom_invalid)
-                        return@setPositiveButton
+            panes.forEach {
+                it.adapter.clearSelection()
+                it.updateSelection()
+            }
+            updateActions()
+            requestNotificationPermission()
+            JobQueue.enqueue(
+                this,
+                getString(R.string.compressing) + " " + out.name,
+                "compress",
+                CompressMeta(items)
+            ) { job ->
+                Archives.compress(sources, out, type, level, pw, job, volumeBytes, encryption)
+                // only reached when the archive was created successfully
+                if (deleteSources) {
+                    for (f in sources) {
+                        job.check()
+                        if (FileOps.isInside(out, f)) continue // never delete the folder that holds the new archive
+                        job.report(f.name, 0, 0)
+                        val viaRoot = FileTransfer.rootAllowed(prefs, f.path, true) && f.parentFile?.canWrite() != true
+                        if (viaRoot) RootShell.delete(f.path) else FileOps.delete(f, job)
                     }
-                    volume = customMb * mb
                 }
-                val volumeBytes = volume
-                val sources = items.map { it.file }
-                val dir = if (prefs.useArchiveFolder && prefs.archiveFolder.isNotEmpty()) {
-                    File(prefs.archiveFolder).also { it.mkdirs() }
-                } else {
-                    currentDir
-                }
-                val out = FileOps.uniqueTarget(dir, name + type.ext) {
-                    it.exists() || File(it.path + ".001").exists()
-                }
-                panes.forEach {
-                    it.adapter.clearSelection()
-                    it.updateSelection()
-                }
-                updateActions()
-                requestNotificationPermission()
-                JobQueue.enqueue(
-                    this,
-                    getString(R.string.compressing) + " " + out.name,
-                    "compress",
-                    CompressMeta(items)
-                ) { job ->
-                    Archives.compress(sources, out, type, level, pw, job, volumeBytes, encryption)
-                    // only reached when the archive was created successfully
-                    if (deleteSources) {
-                        for (f in sources) {
-                            job.check()
-                            if (FileOps.isInside(out, f)) continue // never delete the folder that holds the new archive
-                            job.report(f.name, 0, 0)
-                            val viaRoot = FileTransfer.rootAllowed(prefs, f.path, true) && f.parentFile?.canWrite() != true
-                            if (viaRoot) RootShell.delete(f.path) else FileOps.delete(f, job)
-                        }
-                    }
-                    null
-                }
+                null
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        }
     }
 
     // ================================================================ extract

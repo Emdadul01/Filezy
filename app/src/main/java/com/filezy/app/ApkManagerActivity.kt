@@ -164,7 +164,6 @@ class ApkManagerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         setContentView(R.layout.activity_apk_manager)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -187,6 +186,7 @@ class ApkManagerActivity : AppCompatActivity() {
                 list.adapter = if (mode == 0) adapter else backupAdapter
                 invalidateOptionsMenu()
                 reload()
+                Motion.enter(list, dx = if (mode == 0) -60f else 60f)
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab) {}
@@ -335,6 +335,14 @@ class ApkManagerActivity : AppCompatActivity() {
         systemItem = menu.findItem(R.id.action_system)
         systemItem?.isVisible = mode == 0
         val sv = menu.findItem(R.id.action_search).actionView as SearchView
+        menu.findItem(R.id.action_search).setOnActionExpandListener(object : android.view.MenuItem.OnActionExpandListener {
+            override fun onMenuItemActionExpand(item: android.view.MenuItem): Boolean {
+                Motion.enter(sv, dx = 180f)
+                return true
+            }
+
+            override fun onMenuItemActionCollapse(item: android.view.MenuItem): Boolean = true
+        })
         sv.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(q: String?): Boolean = true
 

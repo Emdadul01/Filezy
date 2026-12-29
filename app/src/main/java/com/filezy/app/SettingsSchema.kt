@@ -86,32 +86,10 @@ object SettingsSchema {
         Page(
             "interface", "Interface", listOf(
                 ChoicePref(
-                    "Interface style", "The look of the whole app: colors, shapes, spacing and file rows",
-                    listOf(
-                        "Calm\nSoft rounded cards, roomy rows, violet",
-                        "Bold\nDeep green header, big colorful icon tiles, coral button",
-                        "Pro\nCompact rows with thin lines, graphite and cobalt",
-                        "ZArchiver\nSame look as ZArchiver: system colors, flat bar, orange folders"
-                    ),
-                    Prefs::uiStyle, appearance = true
-                ),
-                ChoicePref(
                     "Color theme", "",
                     listOf("Follow system", "Light", "Dark"),
                     Prefs::themeMode, appearance = true, night = true
                 ),
-                ChoicePref(
-                    "Toolbar color", "",
-                    listOf("From interface style", "Blue", "Teal", "Green", "Orange", "Purple", "Red", "Gray"),
-                    Prefs::toolbarColor, appearance = true
-                ),
-                ChoicePref(
-                    "Folder icon color", "",
-                    listOf("Default (yellow)", "Orange", "Blue", "Green", "Red", "Gray"),
-                    Prefs::folderColor, appearance = true
-                ),
-                SwitchPref("Floating action button", "Show floating action button", Prefs::fabEnabled),
-                SwitchPref("Semi-transparent FAB", "Semi-transparent floating action button", Prefs::fabTransparent),
                 ChoicePref("List item size", "Size of list items", listOf("Small", "Normal", "Large"), Prefs::itemSize),
                 ChoicePref("Font size", "Font size of list items", listOf("Small", "Normal", "Large", "Extra large"), Prefs::fontSize),
                 SwitchPref("Animations", "Use animated transitions", Prefs::animations),

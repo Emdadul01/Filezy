@@ -22,6 +22,7 @@ import kotlin.concurrent.thread
 class JunkCleanerActivity : AppCompatActivity() {
 
     private lateinit var status: TextView
+    private lateinit var totalText: TextView
     private lateinit var progress: ProgressBar
     private lateinit var cleanBtn: Button
     private lateinit var adapter: JunkAdapter
@@ -31,13 +32,13 @@ class JunkCleanerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Appearance.apply(this, Prefs(this))
         setContentView(R.layout.activity_junk)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = getString(R.string.tool_junk)
 
         status = findViewById(R.id.junkStatus)
+        totalText = findViewById(R.id.junkTotal)
         progress = findViewById(R.id.junkProgress)
         cleanBtn = findViewById(R.id.junkClean)
 
@@ -84,6 +85,7 @@ class JunkCleanerActivity : AppCompatActivity() {
         scanning = true
         progress.visibility = View.VISIBLE
         cleanBtn.isEnabled = false
+        totalText.text = "…"
         status.text = getString(R.string.junk_scanning, "")
         cats.forEach { it.items.clear() }
         adapter.rebuild()
@@ -112,6 +114,7 @@ class JunkCleanerActivity : AppCompatActivity() {
                     }
                 }
                 adapter.rebuild()
+                findViewById<RecyclerView>(R.id.junkList).scheduleLayoutAnimation()
                 updateCleanButton()
             }
         }
@@ -122,11 +125,10 @@ class JunkCleanerActivity : AppCompatActivity() {
     private fun updateCleanButton() {
         val sel = selectedItems()
         val total = cats.sumOf { c -> c.items.sumOf { it.size } }
-        if (cats.all { it.items.isEmpty() }) {
-            status.text = getString(R.string.junk_none)
-        } else {
-            status.text = getString(R.string.junk_found, Formatter.formatShortFileSize(this, total))
-        }
+        totalText.text = Formatter.formatShortFileSize(this, total)
+        status.text = getString(
+            if (cats.all { it.items.isEmpty() }) R.string.junk_none else R.string.junk_found_label
+        )
         val selSize = sel.sumOf { it.size }
         cleanBtn.text = getString(R.string.junk_clean, Formatter.formatShortFileSize(this, selSize))
         cleanBtn.isEnabled = sel.isNotEmpty() && !scanning

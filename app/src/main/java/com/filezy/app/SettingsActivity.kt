@@ -3,13 +3,15 @@ package com.filezy.app
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-/** Settings home: a list of categories (General, Interface, File list, Compression, ROOT). */
+/** Settings home: the theme switch and a card with the categories. */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
@@ -18,17 +20,36 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         appliedKey = Appearance.key(prefs)
         setContentView(R.layout.activity_settings)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = getString(R.string.settings)
 
+        Segments(
+            findViewById(R.id.themeSeg),
+            listOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark)),
+            3,
+            prefs.themeMode
+        ) { mode ->
+            prefs.themeMode = mode
+            appliedKey = Appearance.key(prefs)
+            Appearance.applyNightMode(prefs)
+        }
+
         val container = findViewById<LinearLayout>(R.id.prefContainer)
+        container.clipToOutline = true
         for (p in SettingsSchema.pages) {
-            val row = layoutInflater.inflate(R.layout.item_pref, container, false)
-            row.findViewById<TextView>(R.id.prefTitle).text = p.title
+            val (icon, color) = when (p.id) {
+                "general" -> R.drawable.ic_sliders to R.color.fz_accent
+                "interface" -> R.drawable.ic_view_mode to R.color.fz_vid
+                "filelist" -> R.drawable.ic_files to R.color.fz_aud
+                "compression" -> R.drawable.ic_archive to R.color.fz_arc
+                "tools" -> R.drawable.ic_view to R.color.fz_doc
+                "updates" -> R.drawable.ic_update to R.color.fz_img
+                else -> R.drawable.ic_shield to R.color.fz_apk
+            }
+            val row = categoryRow(container, p.title, icon, color)
             row.findViewById<View>(R.id.prefSummary).visibility = View.GONE
             row.setOnClickListener {
                 startActivity(
@@ -39,9 +60,9 @@ class SettingsActivity : AppCompatActivity() {
             container.addView(row)
         }
 
-        val about = layoutInflater.inflate(R.layout.item_pref, container, false)
-        about.findViewById<TextView>(R.id.prefTitle).text = getString(R.string.about)
+        val about = categoryRow(container, getString(R.string.about), R.drawable.ic_info, R.color.fz_muted)
         about.findViewById<TextView>(R.id.prefSummary).text = "Filezy " + Updater.installedName(this)
+        about.findViewById<View>(R.id.prefDivider).visibility = View.GONE
         about.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.app_name)
@@ -50,6 +71,17 @@ class SettingsActivity : AppCompatActivity() {
                 .show()
         }
         container.addView(about)
+    }
+
+    private fun categoryRow(parent: LinearLayout, title: String, icon: Int, color: Int): View {
+        val row = layoutInflater.inflate(R.layout.item_pref, parent, false)
+        row.findViewById<TextView>(R.id.prefTitle).text = title
+        val image = row.findViewById<ImageView>(R.id.prefIcon)
+        image.setImageResource(icon)
+        image.setColorFilter(ContextCompat.getColor(this, color))
+        image.visibility = View.VISIBLE
+        row.findViewById<View>(R.id.prefChevron).visibility = View.VISIBLE
+        return row
     }
 
     override fun onResume() {

@@ -53,6 +53,8 @@ class WifiDirectActivity : AppCompatActivity(), WifiDirectManager.Listener {
 
     companion object {
         const val EXTRA_PATHS = "paths"
+        /** Optional "send" / "receive": start that side right away. */
+        const val EXTRA_ROLE = "role"
     }
 
     private enum class Stage { CHOOSE, SEND_SETUP, RECEIVE_WAIT, CONNECTING, TRANSFERRING, DONE }
@@ -131,7 +133,6 @@ class WifiDirectActivity : AppCompatActivity(), WifiDirectManager.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        Appearance.apply(this, prefs)
         setContentView(R.layout.activity_wifi_direct)
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -215,6 +216,11 @@ class WifiDirectActivity : AppCompatActivity(), WifiDirectManager.Listener {
         if (given != null && given.isNotEmpty()) {
             addPaths(given.toList())
             startRole(true)
+        } else if (savedInstanceState == null) {
+            when (intent.getStringExtra(EXTRA_ROLE)) {
+                "send" -> startRole(true)
+                "receive" -> startRole(false)
+            }
         }
     }
 

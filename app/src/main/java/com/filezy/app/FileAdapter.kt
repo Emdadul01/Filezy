@@ -1,6 +1,7 @@
 package com.filezy.app
 
 import android.graphics.Color
+import android.graphics.Outline
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -10,6 +11,7 @@ import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
@@ -55,7 +57,9 @@ class FileAdapter(
     private val onIconClick: (FileEntry) -> Unit,
     private val onIconLongClick: (FileEntry) -> Unit,
     /** Narrow rows for the dual-pane screen: icon tile, name, then "size  yy-MM-dd HH:mm" below. */
-    private val paneStyle: Boolean = false
+    private val paneStyle: Boolean = false,
+    /** When set, list rows get a "more" button that calls this. */
+    private val onMore: ((FileEntry) -> Unit)? = null
 ) : RecyclerView.Adapter<FileAdapter.VH>() {
 
     /** The preferences that affect rows, read once instead of once per bound row. */
@@ -65,11 +69,10 @@ class FileAdapter(
         val fontSize: Int,
         val showSize: Boolean,
         val showDate: Boolean,
-        val showTime: Boolean,
-        val style: Int
+        val showTime: Boolean
     )
 
-    private fun snapshot() = Snap(prefs.listMode, prefs.itemSize, prefs.fontSize, prefs.showSize, prefs.showDate, prefs.showTime, prefs.uiStyle)
+    private fun snapshot() = Snap(prefs.listMode, prefs.itemSize, prefs.fontSize, prefs.showSize, prefs.showDate, prefs.showTime)
 
     private var snap = snapshot()
     private var items: List<FileEntry> = emptyList()
@@ -82,6 +85,21 @@ class FileAdapter(
     private val sizeCache = HashMap<Long, String>()
 
     val selectedCount: Int get() = selected.size
+
+    /** Folders are shown as two-column tiles above the files (the homepage list, detailed mode). */
+    var tileFolders = false
+    private var firstFolder = -1
+    private var firstFile = -1
+
+    private val tiles: Boolean get() = tileFolders && !showPath && snap.listMode == 0
+
+    /** The section title that goes above this position ("Folders" / "Files"), or 0. */
+    fun headerAt(position: Int, columns: Int): Int = when {
+        !tiles || firstFolder < 0 -> 0
+        position >= firstFolder && position < firstFolder + columns && items.getOrNull(position)?.isDir == true -> R.string.section_folders
+        position == firstFile -> R.string.section_files
+        else -> 0
+    }
 
     init {
         setHasStableIds(false)
@@ -131,6 +149,8 @@ class FileAdapter(
         if (sizeCache.size > 6000) sizeCache.clear()
         items = list
         this.showPath = showPath
+        firstFolder = list.indexOfFirst { it.isDir && !it.isUp }
+        firstFile = list.indexOfFirst { !it.isDir }
         selected.clear()
         notifyDataSetChanged()
     }
@@ -158,8 +178,9 @@ class FileAdapter(
         val info: TextView? = view.findViewById(R.id.info)
         val date: TextView? = view.findViewById(R.id.date)
         val infoRow: View? = view.findViewById(R.id.infoRow)
+        val more: View? = view.findViewById(R.id.more)
 
-        /** Inner card of the interface-style rows; it carries the selected / drag-over look. */
+        /** Inner card of a row or tile; it carries the selected / drag-over look. */
         val card: View? = view.findViewById(R.id.card)
 
         // what is currently applied, so unchanged things are not set (and re-measured) again
@@ -170,11 +191,11 @@ class FileAdapter(
         var nameText: CharSequence? = null
     }
 
-    override fun getItemViewType(position: Int): Int = when {
-        snap.listMode == 2 -> 1
-        paneStyle -> 2
-        snap.listMode == 1 && snap.style == ZarStyle.ID -> 3
-        else -> 0
+    override fun getItemViewType(position: Int): Int {
+        if (snap.listMode == 2) return TYPE_GRID
+        if (paneStyle) return TYPE_PANE
+        val e = items[position]
+        return if (tiles && e.isDir && !e.isUp) TYPE_FOLDER else TYPE_ROW
     }
 
     private fun entryOf(h: VH): FileEntry? {
@@ -183,14 +204,23 @@ class FileAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val ctx = parent.context
         val layout = when (viewType) {
-            1 -> themedLayout(ctx, R.attr.fzGridLayout, R.layout.item_file_grid)
-            2 -> R.layout.item_file_pane
-            3 -> R.layout.item_file_zar_compact
-            else -> themedLayout(ctx, R.attr.fzRowLayout, R.layout.item_file)
+            TYPE_GRID -> R.layout.item_file_grid
+            TYPE_PANE -> R.layout.item_file_pane
+            TYPE_FOLDER -> R.layout.item_folder_tile
+            else -> R.layout.item_file
         }
         val vh = VH(LayoutInflater.from(parent.context).inflate(layout, parent, false))
+        // thumbnails get the same rounded corners as the file tiles
+        vh.icon.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, view.width * 0.27f)
+            }
+        }
+        vh.icon.clipToOutline = true
+        if (onMore != null) {
+            vh.more?.setOnClickListener { entryOf(vh)?.let { e -> onMore.invoke(e) } }
+        }
         // listeners are created once per row view, not on every bind
         vh.itemView.setOnClickListener { entryOf(vh)?.let(onClick) }
         vh.itemView.setOnLongClickListener {
@@ -203,12 +233,6 @@ class FileAdapter(
             true
         }
         return vh
-    }
-
-    /** The row layout of the current interface style (set by the style overlay in Appearance.apply). */
-    private fun themedLayout(ctx: android.content.Context, attr: Int, fallback: Int): Int {
-        val tv = TypedValue()
-        return if (ctx.theme.resolveAttribute(attr, tv, true) && tv.resourceId != 0) tv.resourceId else fallback
     }
 
     override fun getItemCount(): Int = items.size
@@ -246,11 +270,14 @@ class FileAdapter(
         val grid = s.listMode == 2
         val compact = s.listMode == 1
 
-        val iconDp = if (paneStyle && !grid) {
+        val folderTile = holder.itemViewType == TYPE_FOLDER
+        val iconDp = if (folderTile) {
+            32
+        } else if (paneStyle && !grid) {
             when (s.itemSize) {
-                0 -> 36
-                2 -> 52
-                else -> 44
+                0 -> 34
+                2 -> 48
+                else -> 40
             }
         } else if (grid) {
             when (s.itemSize) {
@@ -261,15 +288,11 @@ class FileAdapter(
         } else {
             when (s.itemSize) {
                 0 -> 36
-                2 -> 56
-                else -> 48
+                2 -> 52
+                else -> 44
             }
         }
-        // "Pro" is the compact style: smaller icons and text in the normal list
-        val dense = s.style == 2 && !grid && !paneStyle
-        val zar = s.style == ZarStyle.ID && !paneStyle
-        // ZArchiver: the icon box is the icon size + 2dp padding on each side
-        val iconPx = ((if (dense) iconDp - 8 else if (zar && !grid) iconDp + 4 else iconDp) * density).toInt()
+        val iconPx = (iconDp * density).toInt()
         if (holder.appliedIconPx != iconPx) {
             val lp = holder.icon.layoutParams
             lp.width = iconPx
@@ -279,19 +302,14 @@ class FileAdapter(
         }
 
         val textSp = when (s.fontSize) {
-            0 -> 14f
-            2 -> 18f
-            3 -> 20f
-            else -> 16f
+            0 -> 13f
+            2 -> 17f
+            3 -> 19f
+            else -> 15f
         }
-        val nameSp = if (grid) textSp - 3f else if (dense) textSp - 1f else if (zar) textSp + 2f else textSp
+        val nameSp = if (grid) textSp - 3f else if (folderTile) textSp - 1f else textSp
         if (holder.appliedTextSp != nameSp) {
             holder.name.setTextSize(TypedValue.COMPLEX_UNIT_SP, nameSp)
-            if (zar && !grid) {
-                // ZArchiver: second line is about 58% of the name size
-                holder.info?.setTextSize(TypedValue.COMPLEX_UNIT_SP, nameSp * 0.583f)
-                holder.date?.setTextSize(TypedValue.COMPLEX_UNIT_SP, nameSp * 0.583f)
-            }
             holder.appliedTextSp = nameSp
         }
         if (holder.nameText !== e.name) {
@@ -316,16 +334,19 @@ class FileAdapter(
                 holder.date?.text = ""
             }
         } else if (!grid) {
-            if (e.isUp || (compact && !zar)) {
+            // second line: "N items" for a folder, the size for a file (also in the compact list)
+            if (e.isUp) {
                 setVisible(holder.infoRow, View.GONE)
             } else {
                 setVisible(holder.infoRow, View.VISIBLE)
-                leftText = leftInfo(holder, e, s)
+                leftText = leftInfo(holder, e, if (compact) s.copy(showSize = true) else s)
                 holder.info?.text = leftText
-                holder.date?.text = if (e.modified <= 0L) "" else dateText(e.modified, s)
+                holder.date?.text = if (compact || e.modified <= 0L) "" else dateText(e.modified, s)
             }
         }
         holder.leftText = leftText
+
+        if (onMore != null) setVisible(holder.more, if (e.isUp || pickMode) View.GONE else View.VISIBLE)
 
         bindIcon(holder, e)
         bindBackground(holder, e)
@@ -350,11 +371,11 @@ class FileAdapter(
                     } else {
                         val path = e.path
                         DirCounts.request(e, { holder.boundPath == path }) { count ->
-                            if (holder.boundPath == path && PkgFolders.labelOf(path) == null && (count >= 0 || snap.style == ZarStyle.ID)) {
+                            if (holder.boundPath == path && PkgFolders.labelOf(path) == null && (count >= 0)) {
                                 val sb = StringBuilder()
                                 if (showPath) sb.append(File(path).parent ?: "")
                                 if (sb.isNotEmpty()) sb.append("  |  ")
-                                sb.append(if (count < 0) "<DIR>" else if (count == 1) "1 item" else "$count items")
+                                sb.append(if (count == 1) "1 item" else "$count items")
                                 holder.leftText = sb.toString()
                                 holder.info?.text = holder.leftText
                             }
@@ -363,7 +384,7 @@ class FileAdapter(
                 }
                 when {
                     appName != null -> appName
-                    n < 0 -> if (snap.style == ZarStyle.ID && DirCounts.peek(e) != null) "<DIR>" else ""
+                    n < 0 -> ""
                     n == 1 -> "1 item"
                     else -> "$n items"
                 }
@@ -379,7 +400,7 @@ class FileAdapter(
     }
 
     private fun sizeText(ctx: android.content.Context, size: Long): String =
-        sizeCache.getOrPut(size) { if (snap.style == ZarStyle.ID) ZarFormat.size(size) else Formatter.formatShortFileSize(ctx, size) }
+        sizeCache.getOrPut(size) { Formatter.formatShortFileSize(ctx, size) }
 
     private fun paneDateText(t: Long): String = dateCache.getOrPut(-t) { paneDate.format(Date(t)) }
 
@@ -401,13 +422,13 @@ class FileAdapter(
             icon.tag = e.path
             icon.scaleType = ImageView.ScaleType.FIT_CENTER
             icon.clearColorFilter()
-            if (snap.style == ZarStyle.ID) icon.setImageDrawable(ZarIcons.up(icon.context)) else icon.setImageResource(R.drawable.ic_folder_up)
-        } else if (isSel && snap.style != ZarStyle.ID) {
+            icon.setImageResource(R.drawable.ic_folder_up)
+        } else if (isSel) {
             FileIcons.clearGlide(icon)
             icon.tag = e.path
             icon.scaleType = ImageView.ScaleType.FIT_CENTER
             icon.clearColorFilter()
-            icon.setImageResource(R.drawable.ic_check_circle)
+            icon.setImageResource(R.drawable.ic_check_tile)
         } else {
             FileIcons.bind(icon, e, prefs) { extra ->
                 if (icon.tag == e.path) {
@@ -416,7 +437,7 @@ class FileAdapter(
                         holder.info?.text = if (paneStyle && holder.leftText.isNotEmpty()) extra + "  " + holder.leftText else extra
                         if (!paneStyle) holder.leftText = extra
                     } else {
-                        holder.info?.text = holder.leftText + "  •  " + extra
+                        holder.info?.text = holder.leftText + "  ·  " + extra
                     }
                 }
             }
@@ -427,7 +448,7 @@ class FileAdapter(
         val isSel = e.path in selected
         val card = holder.card
         if (card != null) {
-            // interface-style rows: the card's own drawable shows "selected" and "drag over"
+            // the card's own drawable shows "selected" and "drag over"
             if (card.isActivated != isSel) card.isActivated = isSel
             val drop = e.path == highlightPath
             if (card.isSelected != drop) card.isSelected = drop
@@ -445,8 +466,12 @@ class FileAdapter(
     }
 
     companion object {
-        private const val SELECTED_COLOR = 0x331E88E5
-        private const val DROP_COLOR = 0x66FFB300
+        const val TYPE_ROW = 0
+        const val TYPE_GRID = 1
+        const val TYPE_PANE = 2
+        const val TYPE_FOLDER = 4
+        private const val SELECTED_COLOR = 0x26E5480C
+        private const val DROP_COLOR = 0x55F0AE2B
         private const val PAYLOAD_SELECTION = "sel"
         private const val PAYLOAD_BACKGROUND = "bg"
     }

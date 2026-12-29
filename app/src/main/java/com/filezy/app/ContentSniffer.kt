@@ -27,11 +27,19 @@ object ContentSniffer {
         s
     }
 
+    /** Other extensions that already say what a file is, so its bytes are not looked at. */
+    private val namedByExtension: Set<String> = (
+        "zipx wim deb rpm iso nrg mdf cue img odex vdex so obb mid midi ape mka ac3 dts aiff tif tiff ico raw dng cr2 nef " +
+            "ts mpg mpeg mts m2ts vob rmvb ogv dot dotx xlsm ods pps ppsx odp xhtml mht mhtml epub mobi fb2 azw azw3 djvu " +
+            "ttf otf woff woff2 ttc bak backup ab tib bkp rom nes smc sfc gba gbc gb n64 z64 nds 3ds sms gen mtz theme hwt ftz " +
+            "db sqlite class bin dat"
+        ).split(' ').toSet()
+
     private fun worthSniffing(ext: String): Boolean {
         if (ext.isEmpty()) return true
         if (ext in known) return false
         if (ext.all { it.isDigit() }) return false // .001 .002 ... parts of a split archive stay as they are
-        return ZarIcons.fileRes(ext) == R.drawable.za_fsn_unknown
+        return ext !in namedByExtension
     }
 
     /** [nameExt] when the name already says what it is (or nothing is recognised), otherwise the real type. */

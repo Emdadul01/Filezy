@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/fz_bg">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="18dp">
+<TextView style="@style/Fz.H1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tools" />
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tools_free" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginHorizontal="-5dp" android:baselineAligned="false">
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:id="@+id/toolJunk" android:background="@drawable/bg_card" android:padding="14dp" android:layout_marginHorizontal="5dp" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="28dp" android:layout_height="28dp" app:tint="@color/fz_accent" android:src="@drawable/ic_broom" android:importantForAccessibility="no" />
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:maxLines="2" android:text="@string/tool_junk" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/tools_junk_sub" />
+</LinearLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:id="@+id/toolDup" android:background="@drawable/bg_card" android:padding="14dp" android:layout_marginHorizontal="5dp" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="28dp" android:layout_height="28dp" app:tint="@color/fz_vid" android:src="@drawable/ic_duplicate" android:importantForAccessibility="no" />
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:maxLines="2" android:text="@string/tools_dup" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/tools_dup_sub" />
+</LinearLayout>
+</LinearLayout>
+<TextView style="@style/Fz.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tools_manage" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card">
+<LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/toolApk" android:gravity="center_vertical" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:background="@drawable/bg_pill" app:tint="@color/fz_apk" android:src="@drawable/ic_apps" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="12dp">
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tool_apk" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/tools_apk_sub" />
+</LinearLayout>
+<ImageView android:layout_width="18dp" android:layout_height="18dp" app:tint="@color/fz_muted" android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+</LinearLayout>
+<View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/fz_line" android:layout_marginStart="66dp" />
+<LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/toolCompare" android:gravity="center_vertical" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:background="@drawable/bg_pill" app:tint="@color/fz_doc" android:src="@drawable/ic_compare" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="12dp">
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tool_compare" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/tools_compare_sub" />
+</LinearLayout>
+<ImageView android:layout_width="18dp" android:layout_height="18dp" app:tint="@color/fz_muted" android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+</LinearLayout>
+<View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/fz_line" android:layout_marginStart="66dp" />
+<LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/toolDual" android:gravity="center_vertical" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:background="@drawable/bg_pill" app:tint="@color/fz_aud" android:src="@drawable/ic_dual" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="12dp">
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tool_dual" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/tools_dual_sub" />
+</LinearLayout>
+<ImageView android:layout_width="18dp" android:layout_height="18dp" app:tint="@color/fz_muted" android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+</LinearLayout>
+<View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/fz_line" android:layout_marginStart="66dp" />
+<LinearLayout android:stateListAnimator="@animator/fz_press" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:id="@+id/toolAuto" android:gravity="center_vertical" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:background="@drawable/bg_pill" app:tint="@color/fz_arc" android:src="@drawable/ic_clock" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="12dp">
+<TextView style="@style/Fz.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tool_automation" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_muted" android:textSize="12sp" android:layout_marginTop="2dp" android:text="@string/tools_auto_sub" />
+</LinearLayout>
+<ImageView android:layout_width="18dp" android:layout_height="18dp" app:tint="@color/fz_muted" android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</ScrollView>

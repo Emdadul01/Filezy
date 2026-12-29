@@ -1,38 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:clickable="true"
-    android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingHorizontal="18dp"
-    android:paddingVertical="14dp">
-
-    <ImageView
-        android:id="@+id/actionIcon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:importantForAccessibility="no" />
-
-    <TextView
-        android:id="@+id/actionLabel"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="22dp"
-        android:layout_weight="1"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textSize="16sp" />
-
-    <ImageView
-        android:id="@+id/actionTrailing"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:clickable="true"
-        android:contentDescription="@string/open_with"
-        android:focusable="true"
-        android:padding="8dp"
-        android:visibility="gone" />
+<LinearLayout android:stateListAnimator="@animator/fz_press" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="50dp" android:paddingHorizontal="22dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+<ImageView android:layout_width="22dp" android:layout_height="22dp" android:id="@+id/actionIcon" app:tint="@color/fz_ink" android:importantForAccessibility="no" />
+<TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:id="@+id/actionLabel" android:layout_marginStart="16dp" android:textColor="@color/fz_ink" android:textSize="15sp" />
+<ImageView android:layout_width="40dp" android:layout_height="40dp" android:id="@+id/actionTrailing" android:padding="9dp" android:background="?attr/selectableItemBackgroundBorderless" android:visibility="gone" android:clickable="true" android:focusable="true" app:tint="@color/fz_muted" android:importantForAccessibility="yes" android:contentDescription="@string/open_with" />
 </LinearLayout>

@@ -1,30 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:foreground="?attr/selectableItemBackground"
-    android:gravity="center_horizontal"
-    android:orientation="vertical"
-    android:padding="8dp">
-
-    <ImageView
-        android:id="@+id/icon"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:clickable="true"
-        android:focusable="true"
-        android:importantForAccessibility="no"
-        android:padding="4dp" />
-
-    <TextView
-        android:id="@+id/name"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:ellipsize="middle"
-        android:gravity="center"
-        android:maxLines="2"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textSize="13sp" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="2dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/card" android:background="@drawable/bg_row" android:gravity="center_horizontal" android:paddingHorizontal="4dp" android:paddingVertical="10dp">
+<ImageView android:layout_width="64dp" android:layout_height="64dp" android:id="@+id/icon" android:clickable="true" android:focusable="true" android:importantForAccessibility="no" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/name" android:ellipsize="middle" android:maxLines="2" android:textColor="@color/fz_ink" android:textSize="12sp" android:textStyle="bold" android:gravity="center" android:layout_marginTop="6dp" />
 </LinearLayout>
+</FrameLayout>
