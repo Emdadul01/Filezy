@@ -6,6 +6,7 @@
 #   - APK      = signed release APK, attached as Filezy-vX.Y.apk (+ .sha256)
 #   - notes    = the description you type when running it + that version's section of CHANGES.md
 #   - marked as "Latest" on the repository page
+#   - CI builds of the same version are removed (the "ci-latest" pre-release and its tag)
 # To ship a new version: add a "# Changes (v0.24)" section on top of CHANGES.md, push, run this.
 name: Make Release
 
@@ -134,3 +135,18 @@ jobs:
 
           echo "### Released Filezy v${FILEZY_VERSION_NAME}" >> "$GITHUB_STEP_SUMMARY"
           echo "$(gh release view "$tag" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
+
+      # The release replaces the test builds: remove "ci-latest" only when it holds builds of THIS version,
+      # so releasing an older version again does not delete newer CI builds.
+      - name: Remove CI builds of this version
+        continue-on-error: true
+        run: |
+          set -eu
+          names="$(gh release view ci-latest --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          pat="^Filezy-${FILEZY_VERSION_NAME//./[.]}(-dev[0-9]+)?(-ci-[0-9]+)?[.]apk$"
+          if printf '%s\n' "$names" | grep -Eq "$pat"; then
+            gh release delete ci-latest --yes --cleanup-tag
+            echo "Removed the CI builds of v${FILEZY_VERSION_NAME}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No CI builds of v${FILEZY_VERSION_NAME} to remove"
+          fi

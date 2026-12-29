@@ -157,18 +157,8 @@ object UpdateSheet {
             setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16))
             background = shape(ui.tile, ui.dp(20).toFloat())
         }
-        // CI builds of the same version differ only by the build number, so that is what the two chips show
-        val sameVersion = installedName == newVersion
-        val fromText = when {
-            ci && sameVersion -> "build $installedCode"
-            ci -> "v$installedName \u00B7 $installedCode"
-            else -> "v$installedName"
-        }
-        val toText = when {
-            ci && u.build > 0 && sameVersion -> "build ${u.build}"
-            ci && u.build > 0 -> "v$newVersion \u00B7 ${u.build}"
-            else -> "v$newVersion"
-        }
+        val fromText = "v$installedName"
+        val toText = "v$newVersion"
         val chips = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -326,7 +316,6 @@ object UpdateSheet {
         titleBox.addView(titleRow)
 
         val sub = ArrayList<String>()
-        if (e.build > 0) sub.add("build " + e.build)
         val ago = GitHubRepoPicker.agoMs(e.timeMs)
         if (ago.isNotEmpty()) sub.add(ago)
         for (c in totals(listOf(e))) sub.add(countText(c.first, c.second))

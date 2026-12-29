@@ -1,7 +1,7 @@
 # Shared by "Build Filezy CI" and "Build Filezy".
 # Copies the built APK to a clear file name and uploads it as a DIRECT .apk (not a .zip):
 #   Filezy-<version>-<tag>-<versionCode>.apk      (tag = debug, release or ci)
-# The Filezy app's "CI" update channel reads the versionCode from the "ci" file name, so keep the pattern.
+# CI builds are named Filezy-<version>-dev<N>.apk; the Filezy app's "CI" update channel reads that name.
 name: Package APK
 description: Name the built APK and upload it unzipped
 
@@ -40,6 +40,8 @@ runs:
         fi
         mkdir -p dist
         out="dist/Filezy-${FILEZY_VERSION_NAME}-${TAG:-$TYPE}-${FILEZY_VERSION_CODE}.apk"
+        # CI builds are told apart by -dev1, -dev2 ... in the version name
+        if [ "$TAG" = "ci" ]; then out="dist/Filezy-${FILEZY_VERSION_NAME}.apk"; fi
         cp "$src" "$out"
         echo "file=$out" >> "$GITHUB_OUTPUT"
         echo "- \`$(basename "$out")\` ($(du -h "$out" | cut -f1))" >> "$GITHUB_STEP_SUMMARY"

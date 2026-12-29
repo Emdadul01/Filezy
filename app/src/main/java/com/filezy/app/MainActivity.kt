@@ -1093,7 +1093,8 @@ class MainActivity : AppCompatActivity() {
         if (arcNow != null) {
             pg.gen++
             pg.unreadable = false
-            applyEntries(arcEntries(arcNow), false, pg)
+            // inside an archive everything is shown, also names that start with "."
+            applyEntries(sortedFor(arcEntries(arcNow), showAll = true), true, pg)
             return
         }
         if (pg.category != NO_CATEGORY) {
@@ -1139,8 +1140,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Hides hidden files (unless shown) and sorts folders first, using the sort settings. */
-    private fun sortedFor(list: List<FileEntry>): List<FileEntry> {
-        val visible = if (prefs.showHidden) list else list.filter { !it.name.startsWith(".") }
+    private fun sortedFor(list: List<FileEntry>, showAll: Boolean = false): List<FileEntry> {
+        val visible = if (showAll || prefs.showHidden) list else list.filter { !it.name.startsWith(".") }
         val base: Comparator<FileEntry> = when (prefs.sortMode) {
             1 -> compareByDescending<FileEntry> { it.size }
             2 -> compareByDescending<FileEntry> { it.modified }

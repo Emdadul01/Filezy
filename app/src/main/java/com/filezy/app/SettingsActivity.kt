@@ -80,7 +80,7 @@ class SettingsActivity : AppCompatActivity() {
         about.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.app_name)
-                .setMessage("Filezy " + Updater.installedName(this) + "\nBuild " + Updater.installedCode(this))
+                .setMessage("Filezy " + Updater.installedName(this))
                 .setPositiveButton(android.R.string.ok, null)
                 .setNeutralButton("Licenses") { _, _ -> showLicenses() }
                 .setNegativeButton("Privacy policy") { _, _ ->

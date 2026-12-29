@@ -1,3 +1,10 @@
+# Changes (v1.3)
+- New: ZIP and other archives now show files and folders whose names start with ".".
+- Changes: CI builds are shown as 1.3-dev1, 1.3-dev2 ... instead of a long build number.
+- Changes: making a release removes the CI builds of that version.
+- Fix: no "Update check failed" message when there is no CI build and the app is up to date.
+- Fix: GitHub builds stop with an error instead of using a random signing key.
+
 # Changes (v1.2)
 - New: crash report with a Copy button on the next start.
 - New: open-source licenses and privacy policy in Settings > About.

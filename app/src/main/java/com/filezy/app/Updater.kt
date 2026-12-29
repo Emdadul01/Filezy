@@ -29,7 +29,7 @@ import kotlin.concurrent.thread
  * Updates straight from GitHub (Settings > Updates).
  *  - Release channel: the newest GitHub Release, its .apk file (made by the "Make Release" workflow).
  *  - CI channel: the newest build of the "Build Filezy CI" workflow. That workflow keeps it on the rolling
- *    pre-release "ci-latest" as "Filezy-<version>-ci-<versionCode>.apk". (Actions artifacts themselves cannot be
+ *    pre-release "ci-latest" as "Filezy-<version>-dev<N>.apk". (Actions artifacts themselves cannot be
  *    downloaded without a GitHub login, a pre-release asset can.) It also looks at the latest Release, and offers
  *    that one when its version is higher than the CI build's.
  *  Neither channel needs a login.
@@ -42,7 +42,7 @@ object Updater {
     const val CHANNEL_CI = 1
 
     private const val AUTO_INTERVAL_MS = 6L * 60 * 60 * 1000
-    private val CI_NAME = Regex("^Filezy-(.+)-ci-(\\d+)\\.apk$")
+    private val CI_NAME = Regex("^Filezy-(.+-dev\\d+)\\.apk$")
 
     @Volatile
     private var autoChecked = false
@@ -229,12 +229,16 @@ object Updater {
         } catch (e: Exception) {
             Result(null, e.message ?: e.javaClass.simpleName, "")
         }
-        val release = try {
-            checkRelease(ctx).update
+        val rel = try {
+            checkRelease(ctx)
         } catch (e: Exception) {
             null
         }
-        if (release == null || !canGoOverInstalled(ctx, release)) return ci
+        val release = rel?.update
+        if (release == null || !canGoOverInstalled(ctx, release)) {
+            // Make Release removes the CI builds: no CI build + a good release check = up to date, not an error
+            return if (ci.error == noCiYet().error && rel != null && rel.error == null) Result(null, null, rel.latest) else ci
+        }
         val build = ci.update
         if (build != null && compareVersions(build.version, release.version) >= 0) return ci
         return Result(release, null, release.version)
@@ -483,30 +487,31 @@ object Updater {
         return pickCi(ctx, assets) { notesFor(ctx, "ci-latest") }
     }
 
-    /** From (file name, url, size) take the CI build with the highest build number. */
+    /** From (file name, url, size) take the CI build with the highest version (-dev number). */
     private fun pickCi(ctx: Context, assets: List<Triple<String, String, Long>>, notes: () -> String): Result {
-        var bestCode = -1L
         var best: Triple<String, String, Long>? = null
         var bestVer = ""
         for (a in assets) {
             val m = CI_NAME.matchEntire(a.first) ?: continue
-            val code = m.groupValues[2].toLongOrNull() ?: continue
-            if (code > bestCode) {
-                bestCode = code
+            val v = m.groupValues[1]
+            if (best == null || compareVersions(v, bestVer) > 0) {
                 best = a
-                bestVer = m.groupValues[1]
+                bestVer = v
             }
         }
         val asset = best ?: return Result(null, "The CI release has no APK yet (a build may be running). Try again in a few minutes.", "")
-        val label = "$bestVer (CI build $bestCode)"
-        if (bestCode <= installedCode(ctx)) return Result(null, null, label)
+        // the file name has no build number: Android's versionCode is read from the change list
         val text = notes()
+        val entries = parseNotes(text)
+        val code = entries.firstOrNull { it.kind == "Build" && it.version == bestVer }?.build
+            ?: return Result(null, "The CI change list is not ready yet. Try again in a few minutes.", "")
+        if (code <= installedCode(ctx)) return Result(null, null, bestVer)
         return Result(
             Update(
-                CHANNEL_CI, "Filezy $bestVer (CI build $bestCode)", text, asset.second, asset.third,
-                parseNotes(text), "https://github.com/$REPO/releases/tag/ci-latest", bestVer, bestCode
+                CHANNEL_CI, "Filezy $bestVer", text, asset.second, asset.third,
+                entries, "https://github.com/$REPO/releases/tag/ci-latest", bestVer, code
             ),
-            null, label
+            null, bestVer
         )
     }
 

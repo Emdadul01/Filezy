@@ -117,7 +117,7 @@ class SettingsPageActivity : AppCompatActivity() {
     private fun bindAction(row: View, pref: ActionPref) {
         row.findViewById<TextView>(R.id.prefTitle).text = pref.title
         row.findViewById<TextView>(R.id.prefSummary).text =
-            "Installed: " + Updater.installedName(this) + " (build " + Updater.installedCode(this) + ")"
+            "Installed: " + Updater.installedName(this)
         row.setOnClickListener {
             if (pref.id == "check_updates") Updater.checkNow(this, prefs, silent = false)
         }
