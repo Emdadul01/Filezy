@@ -7,7 +7,9 @@ class FilezyApp : Application() {
         super.onCreate()
         Appearance.applyNightMode(Prefs(this))
         SmoothDisplay.install(this)
-        DriveBackupScheduler.sync(this)
-        UpdateWatch.sync(this)
+        kotlin.concurrent.thread(name = "startup-sync") {
+            DriveBackupScheduler.sync(this)
+            UpdateWatch.sync(this)
+        }
     }
 }

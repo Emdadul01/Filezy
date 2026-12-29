@@ -13,6 +13,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** Settings home: the theme switch and a card with the categories. */
 class SettingsActivity : AppCompatActivity() {
+    private companion object {
+        var themeFade = false
+    }
+
 
     private lateinit var prefs: Prefs
     private var appliedKey = ""
@@ -25,6 +29,12 @@ class SettingsActivity : AppCompatActivity() {
         setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = getString(R.string.settings)
+        if (themeFade) {
+            themeFade = false
+            val content = findViewById<android.view.View>(android.R.id.content)
+            content.alpha = 0f
+            content.animate().alpha(1f).setDuration(320).start()
+        }
 
         Segments(
             findViewById(R.id.themeSeg),
@@ -32,9 +42,13 @@ class SettingsActivity : AppCompatActivity() {
             3,
             prefs.themeMode
         ) { mode ->
-            prefs.themeMode = mode
-            appliedKey = Appearance.key(prefs)
-            Appearance.applyNightMode(prefs)
+            // let the slide finish, then change the theme with a fade
+            findViewById<android.view.View>(R.id.themeSeg).postDelayed({
+                prefs.themeMode = mode
+                appliedKey = Appearance.key(prefs)
+                themeFade = true
+                Appearance.applyNightMode(prefs)
+            }, 290)
         }
 
         val container = findViewById<LinearLayout>(R.id.prefContainer)

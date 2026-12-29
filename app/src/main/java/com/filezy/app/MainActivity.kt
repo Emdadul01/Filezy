@@ -307,6 +307,7 @@ class MainActivity : AppCompatActivity() {
         taskProgress = findViewById(R.id.taskProgress)
         taskPause = findViewById(R.id.taskPause)
         permissionView = findViewById(R.id.permissionView)
+        Motion.watch(pasteBar, selectionBar, pickBar, taskBar)
         contentView = findViewById(R.id.content)
 
         appliedHome = prefs.homeLayout
@@ -427,8 +428,11 @@ class MainActivity : AppCompatActivity() {
         registerVolumeReceiver()
         if (!bgSynced) {
             bgSynced = true
-            FolderWatch.sync(this)
-            AutomationScheduler.sync(this)
+            // after the first screen is drawn, so they do not slow the start
+            window.decorView.postDelayed({
+                FolderWatch.sync(this)
+                AutomationScheduler.sync(this)
+            }, 600)
         }
     }
 
@@ -701,7 +705,7 @@ class MainActivity : AppCompatActivity() {
         })
         item.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
             override fun onMenuItemActionExpand(item: MenuItem): Boolean {
-                Motion.enter(sv, dx = 180f)
+                Motion.reveal(sv)
                 return true
             }
 
@@ -808,10 +812,14 @@ class MainActivity : AppCompatActivity() {
         tab = which
         val screens = intArrayOf(R.id.tabHome, R.id.tabFiles, R.id.tabTransfer, R.id.tabTools)
         screens.forEachIndexed { i, id -> findViewById<View>(id).visibility = if (i == which) View.VISIBLE else View.GONE }
-        if (changed) Motion.enter(findViewById(screens[which]), dy = 24f)
+        if (changed) Motion.enter(findViewById(screens[which]), dy = 18f)
         val buttons = intArrayOf(R.id.navHome, R.id.navFiles, R.id.navTransfer, R.id.navTools)
         val order = intArrayOf(TAB_HOME, TAB_FILES, TAB_TRANSFER, TAB_TOOLS)
-        buttons.forEachIndexed { i, id -> findViewById<View>(id).isSelected = order[i] == which }
+        buttons.forEachIndexed { i, id ->
+            val button = findViewById<View>(id)
+            button.isSelected = order[i] == which
+            if (changed && button.isSelected) Motion.pop(button)
+        }
         updatePasteBar()
         if (which == TAB_HOME && hasAccess()) homeScreen?.refresh()
         if (which == TAB_TRANSFER) updateServerState()
@@ -1022,7 +1030,10 @@ class MainActivity : AppCompatActivity() {
             page.category = NO_CATEGORY
             invalidateOptionsMenu()
         }
-        if (dir != currentDir) chooseType(-1, false)
+        if (dir != currentDir) {
+            chooseType(-1, false)
+            Motion.enter(recycler, dy = 16f)
+        }
         currentDir = dir
         showTab(TAB_FILES)
         refresh(page)

@@ -36,6 +36,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // CI builds are debug builds; not debuggable = much faster app start
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("fixed")

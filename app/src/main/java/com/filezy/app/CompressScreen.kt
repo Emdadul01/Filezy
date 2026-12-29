@@ -24,6 +24,9 @@ class Segments(
     private val onChange: (Int) -> Unit = {}
 ) {
     private val cells = ArrayList<TextView>()
+    private val thumb = ContextCompat.getDrawable(box.context, R.drawable.bg_seg_on)!!
+    private val thumbRect = android.graphics.Rect()
+    private var slide: android.animation.ValueAnimator? = null
 
     var selected = initial.coerceIn(0, labels.size - 1)
         private set
@@ -33,7 +36,17 @@ class Segments(
         val dp = context.resources.displayMetrics.density
         box.removeAllViews()
         box.orientation = LinearLayout.VERTICAL
-        box.setBackgroundResource(R.drawable.bg_seg)
+        val track = object : android.graphics.drawable.LayerDrawable(
+            arrayOf(ContextCompat.getDrawable(context, R.drawable.bg_seg)!!)
+        ) {
+            override fun draw(canvas: android.graphics.Canvas) {
+                super.draw(canvas)
+                thumb.bounds = thumbRect
+                thumb.draw(canvas)
+            }
+        }
+        box.background = track
+        box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> moveThumb(false) }
         val pad = (3 * dp).toInt()
         box.setPadding(pad, pad, pad, pad)
         var row: LinearLayout? = null
@@ -65,6 +78,7 @@ class Segments(
         if (index == selected || index !in cells.indices) return
         selected = index
         paint()
+        moveThumb(true)
         onChange(index)
     }
 
@@ -75,10 +89,33 @@ class Segments(
             cells.forEach { it.isEnabled = value }
         }
 
+    private fun moveThumb(animate: Boolean) {
+        val cell = cells.getOrNull(selected) ?: return
+        val row = cell.parent as? View ?: return
+        val to = android.graphics.Rect(cell.left, cell.top, cell.right, cell.bottom)
+        to.offset(row.left, row.top)
+        slide?.cancel()
+        if (!animate) {
+            thumbRect.set(to)
+            box.invalidate()
+            return
+        }
+        slide = android.animation.ValueAnimator.ofObject(
+            android.animation.RectEvaluator(), android.graphics.Rect(thumbRect), to
+        ).apply {
+            duration = 280
+            interpolator = android.view.animation.DecelerateInterpolator(2f)
+            addUpdateListener {
+                thumbRect.set(it.animatedValue as android.graphics.Rect)
+                box.invalidate()
+            }
+            start()
+        }
+    }
+
     private fun paint() {
         cells.forEachIndexed { i, cell ->
             val on = i == selected
-            if (on) cell.setBackgroundResource(R.drawable.bg_seg_on) else cell.background = null
             cell.setTextColor(ContextCompat.getColor(cell.context, if (on) R.color.fz_ink else R.color.fz_muted))
         }
     }

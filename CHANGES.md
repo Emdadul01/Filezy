@@ -1,4 +1,7 @@
 # Changes (v1.1)
+- New: CI builds are numbered 1.1-dev1, 1.1-dev2 and so on.
+- Fix: search bar opens smoothly from the search icon, and faster app start.
+- New: sliding theme switch, theme fade and more animations.
 - Fix: with update type CI, a Release with a higher version is now offered too.
 - New: background update check (about every 6 hours and after a restart) with an "update available" notification.
 - New: a "new version available" bar at the top of the app; tap it to see the changes and update.

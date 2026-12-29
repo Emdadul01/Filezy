@@ -94,15 +94,17 @@ object Updater {
         0L
     }
 
-    /** Numbers in a version ("0.26", "v1.2.3-dev") compared one by one. Positive when [a] is newer than [b]. */
+    /** Positive when [a] is newer than [b]. Order: 1.0 < 1.1-dev1 < 1.1-dev2 < 1.1 (release) < 1.2-dev1. */
     fun compareVersions(a: String, b: String): Int {
-        val x = Regex("\\d+").findAll(a).map { it.value.toLongOrNull() ?: 0L }.toList()
-        val y = Regex("\\d+").findAll(b).map { it.value.toLongOrNull() ?: 0L }.toList()
+        fun numbers(v: String) = Regex("\\d+").findAll(v.substringBefore("-dev")).map { it.value.toLongOrNull() ?: 0L }.toList()
+        fun dev(v: String) = if (v.contains("-dev")) v.substringAfter("-dev").toLongOrNull() ?: 0L else Long.MAX_VALUE
+        val x = numbers(a)
+        val y = numbers(b)
         for (i in 0 until maxOf(x.size, y.size)) {
-            val c = (x.getOrElse(i) { 0L }).compareTo(y.getOrElse(i) { 0L })
+            val c = x.getOrElse(i) { 0L }.compareTo(y.getOrElse(i) { 0L })
             if (c != 0) return c
         }
-        return 0
+        return dev(a).compareTo(dev(b))
     }
 
     // ---------------------------------------------------------------- GitHub requests
@@ -206,7 +208,10 @@ object Updater {
     /** Blocking, call from a background thread. */
     fun lookup(ctx: Context, channel: Int): Result {
         val r = try {
-            if (channel == CHANNEL_CI) checkCiAndRelease(ctx) else checkRelease(ctx)
+            if (channel == CHANNEL_CI) checkCiAndRelease(ctx) else checkRelease(ctx).let { r ->
+                // do not offer a release that Android would refuse to install
+                if (r.update != null && !canGoOverInstalled(ctx, r.update)) Result(null, null, r.latest) else r
+            }
         } catch (e: Exception) {
             Result(null, e.message ?: e.javaClass.simpleName, "")
         }
