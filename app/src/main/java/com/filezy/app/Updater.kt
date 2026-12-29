@@ -30,7 +30,8 @@ import kotlin.concurrent.thread
  *  - Release channel: the newest GitHub Release, its .apk file (made by the "Make Release" workflow).
  *  - CI channel: the newest build of the "Build Filezy CI" workflow. That workflow keeps it on the rolling
  *    pre-release "ci-latest" as "Filezy-<version>-ci-<versionCode>.apk". (Actions artifacts themselves cannot be
- *    downloaded without a GitHub login, a pre-release asset can.)
+ *    downloaded without a GitHub login, a pre-release asset can.) It also looks at the latest Release, and offers
+ *    that one when its version is higher than the CI build's.
  *  Neither channel needs a login.
  */
 object Updater {
@@ -204,10 +205,84 @@ object Updater {
 
     /** Blocking, call from a background thread. */
     fun lookup(ctx: Context, channel: Int): Result {
-        return try {
-            if (channel == CHANNEL_CI) checkCi(ctx) else checkRelease(ctx)
+        val r = try {
+            if (channel == CHANNEL_CI) checkCiAndRelease(ctx) else checkRelease(ctx)
         } catch (e: Exception) {
             Result(null, e.message ?: e.javaClass.simpleName, "")
+        }
+        if (r.error == null) savePending(ctx, r.update)
+        return r
+    }
+
+    /**
+     * CI type: check the CI build and also the latest Release. The Release wins only when its version is higher than
+     * the CI one (for example 1.6 is released while the newest CI build is still 1.5).
+     */
+    private fun checkCiAndRelease(ctx: Context): Result {
+        val ci = try {
+            checkCi(ctx)
+        } catch (e: Exception) {
+            Result(null, e.message ?: e.javaClass.simpleName, "")
+        }
+        val release = try {
+            checkRelease(ctx).update
+        } catch (e: Exception) {
+            null
+        }
+        if (release == null || !canGoOverInstalled(ctx, release)) return ci
+        val build = ci.update
+        if (build != null && compareVersions(build.version, release.version) >= 0) return ci
+        return Result(release, null, release.version)
+    }
+
+    /**
+     * Android refuses to install a lower build number. The build number is the minutes since 1970, so a release
+     * made before the installed build cannot be installed over it. Unknown release time = let it try.
+     */
+    private fun canGoOverInstalled(ctx: Context, u: Update): Boolean {
+        val time = u.entries.firstOrNull()?.timeMs ?: 0L
+        return time == 0L || time / 60000L >= installedCode(ctx)
+    }
+
+    // ---------------------------------------------------------------- the update waiting to be installed
+
+    /** Remembered so the banner is still there after the app restarts. */
+    private fun savePending(ctx: Context, u: Update?) {
+        Prefs(ctx).updatePending = if (u == null) "" else org.json.JSONObject()
+            .put("channel", u.channel).put("label", u.label).put("notes", u.notes).put("url", u.url)
+            .put("size", u.size).put("page", u.page).put("version", u.version).put("build", u.build)
+            .toString()
+    }
+
+    /** The saved update, or null when there is none or it is already installed. */
+    fun pending(ctx: Context): Update? = try {
+        val prefs = Prefs(ctx)
+        val j = org.json.JSONObject(prefs.updatePending)
+        val channel = j.getInt("channel")
+        val version = j.getString("version")
+        val build = j.getLong("build")
+        val newer = if (channel == CHANNEL_CI) build > installedCode(ctx) else compareVersions(version, installedName(ctx)) > 0
+        val notes = j.getString("notes")
+        // with update type CI, a Release can be the waiting update too
+        val releaseOnCi = channel == CHANNEL_RELEASE && prefs.updateChannel == CHANNEL_CI
+        if (!newer || (channel != prefs.updateChannel && !releaseOnCi)) null else Update(
+            channel, j.getString("label"), notes, j.getString("url"), j.getLong("size"),
+            parseNotes(notes), j.getString("page"), version, build
+        ).takeIf { !releaseOnCi || canGoOverInstalled(ctx, it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Shows or hides the "new version" bar at the top of the screen (screens without the bar are skipped). */
+    fun refreshBanner(a: Activity) {
+        val bar = a.findViewById<android.view.View>(R.id.updateBanner) ?: return
+        val u = pending(a)
+        bar.visibility = if (u == null) android.view.View.GONE else android.view.View.VISIBLE
+        if (u == null) return
+        a.findViewById<TextView>(R.id.updateBannerText).text = "New version available: v${u.version}"
+        bar.setOnClickListener {
+            // CI files are replaced by every build, so fetch a fresh link first
+            if (u.channel == CHANNEL_CI) checkNow(a, Prefs(a), silent = false) else showUpdate(a, u)
         }
     }
 
@@ -514,6 +589,8 @@ object Updater {
 
     /** At most once per app start and every 6 hours; stays silent unless a newer version exists. */
     fun autoCheck(a: Activity, prefs: Prefs) {
+        refreshBanner(a)
+        UpdateWatch.askPermission(a, prefs)
         if (!prefs.updateAuto || autoChecked) return
         val now = System.currentTimeMillis()
         if (now - prefs.updateLastCheck < AUTO_INTERVAL_MS) return
@@ -529,9 +606,11 @@ object Updater {
             if (r.error == null) prefs.updateLastCheck = System.currentTimeMillis()
             a.runOnUiThread {
                 if (a.isFinishing || a.isDestroyed) return@runOnUiThread
+                refreshBanner(a)
                 when {
-                    r.update != null -> showUpdate(a, r.update)
+                    // the automatic check only shows the bar, no popup
                     silent -> {}
+                    r.update != null -> showUpdate(a, r.update)
                     r.error != null -> MaterialAlertDialogBuilder(a)
                         .setTitle("Update check failed")
                         .setMessage(r.error)

@@ -219,6 +219,11 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
+            android:name=".UpdateJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
             android:name=".GitHubPushService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

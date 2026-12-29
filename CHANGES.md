@@ -1,3 +1,8 @@
+# Changes (v1.1)
+- Fix: with update type CI, a Release with a higher version is now offered too.
+- New: background update check (about every 6 hours and after a restart) with an "update available" notification.
+- New: a "new version available" bar at the top of the app; tap it to see the changes and update.
+
 # Changes (v1.0)
 - File size now shows under the name in the Compact list too.
 - Information: a small unit pill on the Size line (Auto, Bytes, KB, MB, GB); the choice is remembered.

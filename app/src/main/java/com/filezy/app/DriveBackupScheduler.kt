@@ -248,6 +248,9 @@ class DriveBootReceiver : BroadcastReceiver() {
                 DriveBackupScheduler.sync(context)
                 FolderWatch.sync(context)
                 AutomationScheduler.sync(context)
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) UpdateWatch.clear(context)
+                UpdateWatch.sync(context)
+                UpdateWatch.checkSoon(context)
             }
         }
     }

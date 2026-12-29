@@ -146,7 +146,7 @@ object SettingsSchema {
             "updates", "Updates", listOf(
                 SwitchPref(
                     "Check for updates automatically",
-                    "When Filezy opens, at most every 6 hours. You are only asked when a newer version exists",
+                    "When Filezy opens and in the background about every 6 hours. You get a notification when a newer version exists",
                     Prefs::updateAuto
                 ),
                 ChoicePref(
@@ -154,7 +154,7 @@ object SettingsSchema {
                     "",
                     listOf(
                         "Release (stable): GitHub Releases",
-                        "CI (newest, for testing): latest build of \"Build Filezy CI\""
+                        "CI (newest, for testing): CI builds, and newer releases too"
                     ),
                     Prefs::updateChannel
                 ),

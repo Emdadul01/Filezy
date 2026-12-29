@@ -8,5 +8,6 @@ class FilezyApp : Application() {
         Appearance.applyNightMode(Prefs(this))
         SmoothDisplay.install(this)
         DriveBackupScheduler.sync(this)
+        UpdateWatch.sync(this)
     }
 }

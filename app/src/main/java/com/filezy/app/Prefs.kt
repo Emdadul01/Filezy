@@ -36,6 +36,9 @@ class Prefs(context: Context) {
     // ---- Updates
     var updateAuto by boolPref("update_auto", true)
     var updateChannel by intPref("update_channel", 0)   // 0 Release (GitHub Releases), 1 CI (GitHub Actions)
+    var updatePending by strPref("update_pending", "")
+    var updateNotified by strPref("update_notified", "")
+    var updateAskedNotif by boolPref("update_asked_notif", false)
     var updateLastCheck: Long
         get() = sp.getLong("update_last_check", 0L)
         set(value) {

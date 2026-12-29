@@ -11,6 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize" />
 
+    <include layout="@layout/view_update_banner" />
+
     <FrameLayout
         android:id="@+id/dualHost"
         android:layout_width="match_parent"

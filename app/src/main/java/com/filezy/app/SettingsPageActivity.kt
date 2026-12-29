@@ -18,6 +18,7 @@ class SettingsPageActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PAGE = "page"
+        const val EXTRA_CHECK = "check_updates"
     }
 
     private lateinit var prefs: Prefs
@@ -46,6 +47,11 @@ class SettingsPageActivity : AppCompatActivity() {
         }
         container.clipToOutline = true
         container.getChildAt(container.childCount - 1)?.findViewById<View>(R.id.prefDivider)?.visibility = View.GONE
+
+        // opened from the "update available" notification
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_CHECK, false)) {
+            Updater.checkNow(this, prefs, silent = false)
+        }
     }
 
     private fun bindSwitch(row: View, pref: SwitchPref) {
@@ -75,6 +81,10 @@ class SettingsPageActivity : AppCompatActivity() {
                 }
             } else {
                 pref.prop.set(prefs, checked)
+                if (pref.prop == Prefs::updateAuto) {
+                    UpdateWatch.sync(this)
+                    UpdateWatch.askPermission(this, prefs)
+                }
             }
         }
     }
