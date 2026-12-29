@@ -82,9 +82,29 @@ class SettingsActivity : AppCompatActivity() {
                 .setTitle(R.string.app_name)
                 .setMessage("Filezy " + Updater.installedName(this) + "\nBuild " + Updater.installedCode(this))
                 .setPositiveButton(android.R.string.ok, null)
+                .setNeutralButton("Licenses") { _, _ -> showLicenses() }
+                .setNegativeButton("Privacy policy") { _, _ ->
+                    val url = "https://github.com/" + Updater.REPO + "/blob/main/PRIVACY.md"
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                }
                 .show()
         }
         container.addView(about)
+    }
+
+    private fun showLicenses() {
+        val names = assets.list("licenses")?.sorted()?.toTypedArray() ?: return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Open-source licenses")
+            .setItems(names) { _, i ->
+                val text = assets.open("licenses/" + names[i]).bufferedReader().use { it.readText() }
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(names[i])
+                    .setMessage(text)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            .show()
     }
 
     private fun categoryRow(parent: LinearLayout, title: String, icon: Int, color: Int): View {

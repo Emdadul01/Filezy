@@ -1,3 +1,8 @@
+# Changes (v1.2)
+- New: crash report with a Copy button on the next start.
+- New: open-source licenses and privacy policy in Settings > About.
+- Fix: new GitHub sign-in client ID.
+
 # Changes (v1.1)
 - Changes: new private signing key. Uninstall the old app once before installing.
 - New: CI builds are numbered 1.1-dev1, 1.1-dev2 and so on.
