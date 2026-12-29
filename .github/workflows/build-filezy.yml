@@ -31,10 +31,6 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: ./.github/actions/setup-filezy
-        with:
-          keystore-base64: ${{ secrets.KEYSTORE_B64 }}
-          keystore-password: ${{ secrets.KEYSTORE_PASSWORD }}
-          require-key: "true"
 
       - name: Build debug APK
         if: env.BUILD_TYPE != 'release'

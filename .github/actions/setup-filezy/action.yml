@@ -10,15 +10,6 @@ name: Setup Filezy build
 description: Java 17, Gradle 8.7 and the Filezy version number
 
 inputs:
-  keystore-base64:
-    description: "Secret KEYSTORE_B64"
-    default: ""
-  keystore-password:
-    description: "Secret KEYSTORE_PASSWORD"
-    default: ""
-  require-key:
-    description: "Fail when the signing key is missing"
-    default: "false"
   version:
     description: "Version to build (for example 0.23). Empty = latest version in CHANGES.md."
     required: false
@@ -43,25 +34,6 @@ runs:
       with:
         distribution: temurin
         java-version: 17
-
-    - name: Signing key
-      shell: bash
-      env:
-        KS_B64: ${{ inputs.keystore-base64 }}
-        KS_PASS: ${{ inputs.keystore-password }}
-        REQUIRE_KEY: ${{ inputs.require-key }}
-      run: |
-        set -eu
-        if [ -z "$KS_B64" ]; then
-          if [ "$REQUIRE_KEY" = "true" ]; then echo "::error::Secret KEYSTORE_B64 is missing"; exit 1; fi
-          echo "::warning::No signing key, using a temporary debug key"; exit 0
-        fi
-        f="$RUNNER_TEMP/filezy.jks"
-        printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 -d > "$f"
-        keytool -list -keystore "$f" -storepass "$KS_PASS" -alias filezy >/dev/null \
-          || { echo "::error::Wrong KEYSTORE_PASSWORD or broken KEYSTORE_B64"; exit 1; }
-        echo "FILEZY_KEYSTORE=$f" >> "$GITHUB_ENV"
-        echo "FILEZY_STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
 
     - uses: gradle/actions/setup-gradle@v4
       with:

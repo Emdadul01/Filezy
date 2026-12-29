@@ -46,9 +46,6 @@ jobs:
 
       - uses: ./.github/actions/setup-filezy
         with:
-          keystore-base64: ${{ secrets.KEYSTORE_B64 }}
-          keystore-password: ${{ secrets.KEYSTORE_PASSWORD }}
-          require-key: "true"
           version: ${{ inputs.version }}
           require-version: "true"
 
