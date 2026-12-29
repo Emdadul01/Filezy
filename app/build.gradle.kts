@@ -21,6 +21,10 @@ android {
     // The signing key is NOT in the repository. The workflows decode it from GitHub Secrets and pass these variables.
     // Without them (local build, pull request from a fork) a normal debug key is used.
     val keystore = System.getenv("FILEZY_KEYSTORE")
+    // Safety lock: on GitHub Actions never fall back to a random debug key (pull requests are the only exception).
+    if (keystore == null && System.getenv("GITHUB_ACTIONS") == "true" && System.getenv("GITHUB_EVENT_NAME") != "pull_request") {
+        throw GradleException("Signing key missing: check the workflow files and the KEYSTORE_B64 / KEYSTORE_PASSWORD secrets")
+    }
     signingConfigs {
         if (keystore != null) create("fixed") {
             storeFile = file(keystore)

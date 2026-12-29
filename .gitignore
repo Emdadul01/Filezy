@@ -21,7 +21,9 @@ build.sh
 .fleet/
 
 # ---------- Secrets: never push ----------
-# (app/filezy-debug.keystore is NOT listed here on purpose: the build needs it, see CHANGES v0.22)
+# never commit signing keys
+*.keystore
+*.jks
 keystore.properties
 *.jks
 *.p12

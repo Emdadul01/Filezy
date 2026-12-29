@@ -32,6 +32,20 @@ jobs:
           fetch-depth: 50   # so the notes can list the commits since the previous CI build
 
       - uses: ./.github/actions/setup-filezy
+        with:
+          keystore-base64: ${{ secrets.KEYSTORE_B64 }}
+          keystore-password: ${{ secrets.KEYSTORE_PASSWORD }}
+          require-key: ${{ github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master') }}
+
+      # 1.1-dev1, 1.1-dev2, ... (starts again at dev1 for a new version)
+      - name: CI version name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$FILEZY_VERSION_NAME"
+          gh release download ci-latest --pattern notes.md --output prev.md --clobber 2>/dev/null || : > prev.md
+          last="$(grep '^### Build ' prev.md | grep -oE "v${base//./[.]}-dev[0-9]+" | sed 's/.*-dev//' | sort -n | tail -n 1 || true)"
+          echo "FILEZY_VERSION_NAME=${base}-dev$(( ${last:-0} + 1 ))" >> "$GITHUB_ENV"
 
       - name: Compile debug APK
         run: gradle assembleDebug --stacktrace
