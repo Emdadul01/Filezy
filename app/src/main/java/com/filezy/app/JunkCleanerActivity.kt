@@ -1,7 +1,6 @@
 package com.filezy.app
 
 import android.os.Bundle
-import android.os.Environment
 import android.text.format.Formatter
 import android.view.Menu
 import android.view.MenuItem
@@ -16,7 +15,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlin.concurrent.thread
 
 /** Finds empty folders, 0-byte files, thumbnail caches, installed APKs and temp files, then cleans them. */
 class JunkCleanerActivity : AppCompatActivity() {
@@ -26,9 +24,9 @@ class JunkCleanerActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var cleanBtn: Button
     private lateinit var adapter: JunkAdapter
-    private val cats = ArrayList<JunkCategory>()
-    private var job: Job? = null
-    private var scanning = false
+    private lateinit var vm: JunkViewModel
+    private val cats get() = vm.cats
+    private var cleanDialog: androidx.appcompat.app.AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,20 +40,26 @@ class JunkCleanerActivity : AppCompatActivity() {
         progress = findViewById(R.id.junkProgress)
         cleanBtn = findViewById(R.id.junkClean)
 
-        cats.add(JunkCategory(JunkScanner.EMPTY_DIRS, getString(R.string.junk_cat_empty_dirs)))
-        cats.add(JunkCategory(JunkScanner.ZERO_FILES, getString(R.string.junk_cat_zero)))
-        cats.add(JunkCategory(JunkScanner.THUMBS, getString(R.string.junk_cat_thumbs)))
-        cats.add(JunkCategory(JunkScanner.APKS, getString(R.string.junk_cat_apks)))
-        cats.add(JunkCategory(JunkScanner.TEMP, getString(R.string.junk_cat_temp)))
+        vm = androidx.lifecycle.ViewModelProvider(this)[JunkViewModel::class.java]
+        val first = cats.isEmpty()
+        if (first) {
+            cats.add(JunkCategory(JunkScanner.EMPTY_DIRS, getString(R.string.junk_cat_empty_dirs)))
+            cats.add(JunkCategory(JunkScanner.ZERO_FILES, getString(R.string.junk_cat_zero)))
+            cats.add(JunkCategory(JunkScanner.THUMBS, getString(R.string.junk_cat_thumbs)))
+            cats.add(JunkCategory(JunkScanner.APKS, getString(R.string.junk_cat_apks)))
+            cats.add(JunkCategory(JunkScanner.TEMP, getString(R.string.junk_cat_temp)))
+        }
 
         adapter = JunkAdapter(cats) { updateCleanButton() }
         findViewById<RecyclerView>(R.id.junkList).adapter = adapter
         findViewById<androidx.swiperefreshlayout.widget.SwipeRefreshLayout>(R.id.junkSwipe).setOnRefreshListener {
             findViewById<androidx.swiperefreshlayout.widget.SwipeRefreshLayout>(R.id.junkSwipe).isRefreshing = false
-            if (!scanning) startScan()
+            if (!vm.cleaning) vm.scan()
         }
         cleanBtn.setOnClickListener { confirmClean() }
-        startScan()
+        vm.changed.observe(this) { render() }
+        vm.progress.observe(this) { if (vm.scanning) status.text = getString(R.string.junk_scanning, it) }
+        if (first) vm.scan()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -65,7 +69,7 @@ class JunkCleanerActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
         R.id.action_rescan -> {
-            if (!scanning) startScan()
+            if (!vm.cleaning) vm.scan()
             true
         }
         else -> super.onOptionsItemSelected(item)
@@ -77,46 +81,31 @@ class JunkCleanerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        job?.cancelled = true
+        cleanDialog?.dismiss()
         super.onDestroy()
     }
 
-    private fun startScan() {
-        scanning = true
-        progress.visibility = View.VISIBLE
-        cleanBtn.isEnabled = false
-        totalText.text = "…"
-        status.text = getString(R.string.junk_scanning, "")
-        cats.forEach { it.items.clear() }
+    private fun render() {
+        progress.visibility = if (vm.scanning) View.VISIBLE else View.GONE
         adapter.rebuild()
-
-        val j = Job()
-        job = j
-        j.listener = { text, _ -> runOnUiThread { if (!j.cancelled) status.text = getString(R.string.junk_scanning, text) } }
-        val root = Environment.getExternalStorageDirectory()
-        thread {
-            val result = try {
-                JunkScanner.scan(this, root, j)
-            } catch (e: CancelledException) {
-                null
-            } catch (e: Exception) {
-                null
-            }
-            runOnUiThread {
-                if (j.cancelled || isDestroyed) return@runOnUiThread
-                scanning = false
-                progress.visibility = View.GONE
-                if (result != null) {
-                    for (c in cats) {
-                        c.items.clear()
-                        c.items.addAll(result[c.id].sortedByDescending { it.size })
-                        c.expanded = false
-                    }
-                }
-                adapter.rebuild()
-                findViewById<RecyclerView>(R.id.junkList).scheduleLayoutAnimation()
-                updateCleanButton()
-            }
+        if (vm.scanning) {
+            cleanBtn.isEnabled = false
+            totalText.text = "…"
+            status.text = getString(R.string.junk_scanning, vm.progress.value ?: "")
+        } else {
+            findViewById<RecyclerView>(R.id.junkList).scheduleLayoutAnimation()
+            updateCleanButton()
+            vm.error?.let { status.text = getString(R.string.junk_scan_failed, it) }
+        }
+        if (vm.cleaning) {
+            if (cleanDialog == null) showCleaning()
+        } else {
+            cleanDialog?.dismiss()
+            cleanDialog = null
+        }
+        vm.freed?.let {
+            vm.freed = null
+            Toast.makeText(this, getString(R.string.junk_freed, Formatter.formatShortFileSize(this, it)), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -131,7 +120,7 @@ class JunkCleanerActivity : AppCompatActivity() {
         )
         val selSize = sel.sumOf { it.size }
         cleanBtn.text = getString(R.string.junk_clean, Formatter.formatShortFileSize(this, selSize))
-        cleanBtn.isEnabled = sel.isNotEmpty() && !scanning
+        cleanBtn.isEnabled = sel.isNotEmpty() && !vm.scanning && !vm.cleaning
     }
 
     private fun confirmClean() {
@@ -139,12 +128,12 @@ class JunkCleanerActivity : AppCompatActivity() {
         if (sel.isEmpty()) return
         MaterialAlertDialogBuilder(this)
             .setMessage(getString(R.string.junk_confirm, sel.size))
-            .setPositiveButton(android.R.string.ok) { _, _ -> clean(sel) }
+            .setPositiveButton(android.R.string.ok) { _, _ -> vm.clean(sel) }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    private fun clean(sel: List<JunkItem>) {
+    private fun showCleaning() {
         val bar = ProgressBar(this).apply { isIndeterminate = true }
         val box = LinearLayout(this).apply {
             setPadding(48, 32, 48, 16)
@@ -156,21 +145,6 @@ class JunkCleanerActivity : AppCompatActivity() {
             .setCancelable(false)
             .create()
         dialog.show()
-        thread {
-            var freed = 0L
-            val j = Job()
-            for (item in sel) {
-                if (FileOps.delete(item.file, j)) freed += item.size
-            }
-            runOnUiThread {
-                dialog.dismiss()
-                Toast.makeText(
-                    this,
-                    getString(R.string.junk_freed, Formatter.formatShortFileSize(this, freed)),
-                    Toast.LENGTH_LONG
-                ).show()
-                startScan()
-            }
-        }
+        cleanDialog = dialog
     }
 }

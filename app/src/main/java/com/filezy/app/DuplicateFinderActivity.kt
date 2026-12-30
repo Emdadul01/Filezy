@@ -346,15 +346,22 @@ class DuplicateFinderActivity : AppCompatActivity() {
             for (i in s.files.indices) if (s.checked[i]) doomed.add(s.files[i])
         }
         if (doomed.isEmpty()) return
+        // per group: what to delete, and the copies that are meant to stay
+        val plan = states.map { s ->
+            s.files.filterIndexed { i, _ -> s.checked[i] } to s.files.filterIndexed { i, _ -> !s.checked[i] }
+        }.filter { it.first.isNotEmpty() }
         val size = Formatter.formatShortFileSize(this, doomed.sumOf { it.size })
         MaterialAlertDialogBuilder(this)
             .setMessage(getString(R.string.dup_confirm_delete, doomed.size, size))
-            .setPositiveButton(R.string.delete) { _, _ -> delete(doomed) }
+            .setPositiveButton(R.string.delete) { _, _ -> delete(plan) }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    private fun delete(doomed: List<DupFile>) {
+    /** Still the same file the scan saw. */
+    private fun unchanged(f: DupFile) = f.file.isFile && f.file.length() == f.size && f.file.lastModified() == f.modified
+
+    private fun delete(plan: List<Pair<List<DupFile>, List<DupFile>>>) {
         deleting = true
         val bar = ProgressBar(this).apply { isIndeterminate = true }
         val box = LinearLayout(this).apply {
@@ -371,10 +378,16 @@ class DuplicateFinderActivity : AppCompatActivity() {
             val gone = HashSet<String>()
             var freed = 0L
             val j = Job()
-            for (f in doomed) {
-                if (FileOps.delete(f.file, j)) {
-                    gone.add(f.file.path)
-                    freed += f.size
+            var skipped = 0
+            for ((doomed, keepers) in plan) {
+                for (f in doomed) {
+                    // checked right before each delete: never remove the last copy or a file edited since the scan
+                    if (keepers.none { unchanged(it) } || !unchanged(f)) {
+                        skipped++
+                    } else if (FileOps.delete(f.file, j)) {
+                        gone.add(f.file.path)
+                        freed += f.size
+                    }
                 }
             }
             val freedNow = freed
@@ -395,6 +408,7 @@ class DuplicateFinderActivity : AppCompatActivity() {
                     getString(R.string.dup_deleted, gone.size, Formatter.formatShortFileSize(this, freedNow)),
                     Toast.LENGTH_LONG
                 ).show()
+                if (skipped > 0) Toast.makeText(this, getString(R.string.dup_skipped_changed, skipped), Toast.LENGTH_LONG).show()
                 if (states.isEmpty()) {
                     status.text = getString(R.string.dup_none)
                     showOptions()

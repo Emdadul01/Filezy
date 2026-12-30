@@ -85,6 +85,7 @@ object AutomationStore {
 /** Finds the files a rule applies to, and does the work. */
 object AutomationRunner {
 
+    private const val SCAN_LIMIT = 500_000
     private val IMAGES = setOf("jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif")
     private val VIDEOS = setOf("mp4", "mkv", "avi", "mov", "3gp", "webm", "flv", "wmv", "m4v")
     private val AUDIO = setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "opus", "wma", "amr")
@@ -94,7 +95,7 @@ object AutomationRunner {
 
     class Hit(val file: File, val size: Long)
 
-    class Outcome(val rule: Rule, val count: Int, val bytes: Long, val failed: Int, val sample: List<String>, val error: String)
+    class Outcome(val rule: Rule, val count: Int, val bytes: Long, val failed: Int, val sample: List<String>, val error: String, val truncated: Boolean = false)
 
     /** A folder a rule may work in: not the storage root and not a system / app-data area. */
     fun safeSource(dir: File): String? {
@@ -107,6 +108,9 @@ object AutomationRunner {
         if (p == "/" || p == root || p.length <= root.length && root.startsWith(p)) return "root"
         val low = p.lowercase(Locale.ROOT)
         if (low == "$root/android".lowercase(Locale.ROOT) || low.startsWith(("$root/android/").lowercase(Locale.ROOT))) return "android"
+        // the top of any volume (SD card, USB drive, another user) and its Android folder
+        if (Regex("^/storage/[^/]+$|^/storage/emulated/[0-9]+$|^/mnt/media_rw(/[^/]+)?$").matches(p)) return "root"
+        if (Regex("^(/storage/[^/]+|/storage/emulated/[0-9]+|/mnt/media_rw/[^/]+)/android(/.*)?$").matches(low)) return "android"
         if (!dir.isDirectory) return "missing"
         return null
     }
@@ -135,7 +139,7 @@ object AutomationRunner {
     }
 
     /** All files of [r] that match now. Hidden files are never touched. [stop] lets the caller cancel a long scan. */
-    fun scan(r: Rule, stop: () -> Boolean = { false }): List<Hit> {
+    fun scan(r: Rule, stop: () -> Boolean = { false }, onLimit: () -> Unit = {}): List<Hit> {
         val res = ArrayList<Hit>()
         val srcDir = File(r.source)
         if (safeSource(srcDir) != null) return res
@@ -155,7 +159,7 @@ object AutomationRunner {
         val stack = ArrayDeque<File>()
         stack.add(srcDir)
         var visited = 0
-        while (stack.isNotEmpty() && !stop() && visited < 500_000) {
+        while (stack.isNotEmpty() && !stop() && visited < SCAN_LIMIT) {
             val d = stack.removeLast()
             val kids = d.listFiles() ?: continue
             for (k in kids) {
@@ -179,12 +183,14 @@ object AutomationRunner {
                 if (!matchesKind(r, k)) continue
                 if (needle.isNotEmpty() && !k.name.lowercase(Locale.ROOT).contains(needle)) continue
                 val mod = k.lastModified()
-                if (r.olderDays > 0 && mod > limit) continue
+                // 0 = the time is unknown: such a file is never "older than N days"
+                if (r.olderDays > 0 && (mod <= 0L || mod > limit)) continue
                 val len = k.length()
                 if (minBytes > 0 && len < minBytes) continue
                 res.add(Hit(k, len))
             }
         }
+        if (!stop() && stack.isNotEmpty() && visited >= SCAN_LIMIT) onLimit()
         return res
     }
 
@@ -192,8 +198,9 @@ object AutomationRunner {
     fun preview(r: Rule): Outcome {
         val err = safeSource(File(r.source))
         if (err != null) return Outcome(r, 0, 0, 0, emptyList(), err)
-        val hits = scan(r)
-        return Outcome(r, hits.size, hits.sumOf { it.size }, 0, hits.take(8).map { it.file.name }, "")
+        var truncated = false
+        val hits = scan(r, onLimit = { truncated = true })
+        return Outcome(r, hits.size, hits.sumOf { it.size }, 0, hits.take(8).map { it.file.name }, "", truncated)
     }
 
     /** Does the work of one rule. Needs a worker thread. */
@@ -205,7 +212,11 @@ object AutomationRunner {
             if (r.dest.isEmpty()) return Outcome(r, 0, 0, 0, emptyList(), "no destination")
             if (!d.isDirectory && !d.mkdirs()) return Outcome(r, 0, 0, 0, emptyList(), "cannot create " + d.path)
         }
-        val hits = scan(r, stop)
+        if (r.action != Rule.ACTION_DELETE && File(r.dest).canonicalPath == File(r.source).canonicalPath) {
+            return Outcome(r, 0, 0, 0, emptyList(), "same folder")
+        }
+        var truncated = false
+        val hits = scan(r, stop) { truncated = true }
         var done = 0
         var bytes = 0L
         var failed = 0
@@ -229,7 +240,7 @@ object AutomationRunner {
                 failed++
             }
         }
-        return Outcome(r, done, bytes, failed, names, "")
+        return Outcome(r, done, bytes, failed, names, "", truncated)
     }
 
     private fun uniqueIn(dir: File, name: String): File = FileOps.uniqueTarget(dir, name) { it.exists() }
@@ -296,8 +307,9 @@ object AutomationRunner {
     fun describe(ctx: Context, o: Outcome): String {
         if (o.error.isNotEmpty()) return ctx.getString(R.string.auto_skipped, o.error)
         val size = android.text.format.Formatter.formatShortFileSize(ctx, o.bytes)
-        return if (o.failed > 0) ctx.getString(R.string.auto_rule_done_failed, o.count, size, o.failed)
+        val text = if (o.failed > 0) ctx.getString(R.string.auto_rule_done_failed, o.count, size, o.failed)
         else ctx.getString(R.string.auto_rule_done, o.count, size)
+        return if (o.truncated) text + "\n" + ctx.getString(R.string.auto_scan_limit) else text
     }
 }
 

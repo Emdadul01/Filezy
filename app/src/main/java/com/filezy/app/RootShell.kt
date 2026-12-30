@@ -18,20 +18,24 @@ object RootShell {
      * A plain `su -c` can inherit that view, so /data/user/0/<other app> looks missing. Prefer `su -M -c`
      * (global namespace, supported by Magisk and KernelSU) and keep the first form that gives root and shows other apps' folders.
      */
+    private var deniedAt = 0L
+    private const val TIMED_OUT = -2
+    private const val PROBE_SECONDS = 20L
+    private const val RETRY_AFTER_NANOS = 30_000_000_000L
+
+    /** Long enough for big copies and package installs; only a hung `su` should ever hit it. */
+    const val LONG_SECONDS = 600L
+    const val QUICK_SECONDS = 20L
+
     @Synchronized
-    private fun suPrefix(): List<String> {
+    private fun suPrefix(): List<String>? {
         suArgs?.let { return it }
+        if (deniedAt != 0L && System.nanoTime() - deniedAt < RETRY_AFTER_NANOS) return null
         val variants = listOf(listOf("su", "-M", "-c"), listOf("su", "--mount-master", "-c"), listOf("su", "-c"))
         var firstRoot: List<String>? = null
         for (v in variants) {
-            val out = try {
-                val p = ProcessBuilder(v + "id; ls /data/user/0 2>/dev/null | wc -l").redirectErrorStream(true).start()
-                val t = p.inputStream.bufferedReader().use { it.readText() }
-                p.waitFor()
-                t
-            } catch (e: Exception) {
-                continue
-            }
+            val (code, out) = exec(v + "id; ls /data/user/0 2>/dev/null | wc -l", PROBE_SECONDS)
+            if (code == TIMED_OUT) break // nobody answered the prompt: do not ask two more times
             if (!out.contains("uid=0")) continue
             if (firstRoot == null) firstRoot = v
             val n = out.lineSequence().map { it.trim().toIntOrNull() }.filterNotNull().lastOrNull() ?: 0
@@ -40,16 +44,39 @@ object RootShell {
                 return v
             }
         }
-        if (firstRoot != null) suArgs = firstRoot
-        return firstRoot ?: listOf("su", "-c")
+        suArgs = firstRoot
+        deniedAt = if (firstRoot == null) System.nanoTime() else 0L
+        return firstRoot
     }
 
-    private fun suCmd(cmd: String): List<String> = suPrefix() + cmd
+    private fun suCmd(cmd: String): List<String> =
+        (suPrefix() ?: throw java.io.IOException("Root access is not available")) + cmd
 
-    fun run(cmd: String): Pair<Int, String> = try {
-        val p = ProcessBuilder(suCmd(cmd)).redirectErrorStream(true).start()
-        val out = p.inputStream.bufferedReader().use { it.readText() }
-        p.waitFor() to out
+    private fun exec(args: List<String>, seconds: Long): Pair<Int, String> = try {
+        val p = ProcessBuilder(args).redirectErrorStream(true).start()
+        var out = ""
+        val reader = Thread {
+            out = try {
+                p.inputStream.bufferedReader().use { it.readText() }
+            } catch (e: Exception) {
+                ""
+            }
+        }
+        reader.isDaemon = true
+        reader.start()
+        if (p.waitFor(seconds, java.util.concurrent.TimeUnit.SECONDS)) {
+            reader.join(30_000)
+            p.exitValue() to out
+        } else {
+            p.destroyForcibly()
+            TIMED_OUT to ""
+        }
+    } catch (e: Exception) {
+        -1 to ""
+    }
+
+    fun run(cmd: String, seconds: Long = LONG_SECONDS): Pair<Int, String> = try {
+        exec(suCmd(cmd), seconds)
     } catch (e: Exception) {
         -1 to ""
     }
@@ -113,20 +140,21 @@ object RootShell {
         }
     }
 
-    private fun ok(cmd: String): Boolean = run(cmd).first == 0
+    private fun ok(cmd: String, seconds: Long = LONG_SECONDS): Boolean = run(cmd, seconds).first == 0
 
     fun isAvailable(): Boolean {
-        val (code, out) = run("id")
+        synchronized(this) { deniedAt = 0L } // an explicit check: ask again
+        val (code, out) = run("id", QUICK_SECONDS)
         return code == 0 && out.contains("uid=0")
     }
 
-    fun exists(path: String) = ok("[ -e ${q(path)} ]")
+    fun exists(path: String) = ok("[ -e ${q(path)} ]", QUICK_SECONDS)
     fun delete(path: String) = ok("rm -rf ${q(path)}")
     fun mkdir(path: String) = ok("mkdir -p ${q(path)}")
     fun touch(path: String) = ok("touch ${q(path)}")
     fun move(src: String, dest: String) = ok("mv ${q(src)} ${q(dest)}")
     fun copy(src: String, dest: String) = ok("cp -a ${q(src)} ${q(dest)}")
-    fun isDir(path: String) = ok("[ -d ${q(path)} ]")
+    fun isDir(path: String) = ok("[ -d ${q(path)} ]", QUICK_SECONDS)
 
     /** Copies the CONTENT of folder [src] into the existing folder [dest] (overwrites same names, keeps the rest). */
     fun mergeCopy(src: String, dest: String) = ok("cp -a ${q(src)}/. ${q(dest)}/")

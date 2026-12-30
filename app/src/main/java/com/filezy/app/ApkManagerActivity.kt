@@ -665,6 +665,13 @@ class ApkManagerActivity : AppCompatActivity() {
     }
 
     private fun installBundle(f: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(this, R.string.install_allow, Toast.LENGTH_LONG).show()
+            startActivity(
+                Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))
+            )
+            return
+        }
         thread {
             val err = ApkInstaller.installBundle(this, f)
             if (err != null) {

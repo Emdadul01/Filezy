@@ -214,7 +214,7 @@ class AutomationActivity : PlainActivity() {
         thread {
             val text = AutomationRunner.runAll(app)
             runOnUiThread {
-                if (isFinishing) return@runOnUiThread
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 rules = AutomationStore.load(this)
                 render()
                 showMessage(getString(R.string.auto_title), text)
@@ -259,8 +259,8 @@ class AutomationActivity : PlainActivity() {
         thread {
             val o = AutomationRunner.preview(r)
             runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                val msg = if (o.error.isNotEmpty()) {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                var msg = if (o.error.isNotEmpty()) {
                     problem(o.error)
                 } else if (o.count == 0) {
                     getString(R.string.auto_preview_none)
@@ -270,6 +270,7 @@ class AutomationActivity : PlainActivity() {
                         actionName(r.action).lowercase(), o.sample.joinToString("\n") + if (o.count > o.sample.size) "\n..." else ""
                     )
                 }
+                if (o.truncated) msg += "\n\n" + getString(R.string.auto_scan_limit)
                 val b = MaterialAlertDialogBuilder(this).setTitle(R.string.auto_preview).setMessage(msg)
                 if (after != null) {
                     b.setPositiveButton(R.string.auto_keep_on) { _, _ -> after(true) }
@@ -296,7 +297,7 @@ class AutomationActivity : PlainActivity() {
                     r.lastText = AutomationRunner.describe(app, o)
                     AutomationStore.save(app, rules)
                     runOnUiThread {
-                        if (isFinishing) return@runOnUiThread
+                        if (isFinishing || isDestroyed) return@runOnUiThread
                         render()
                         showMessage(r.name, r.lastText)
                     }
@@ -481,7 +482,7 @@ class AutomationActivity : PlainActivity() {
                     toast(R.string.auto_pick_dest)
                     return@setOnClickListener
                 }
-                if (action != Rule.ACTION_DELETE && File(dest).absolutePath == File(source).absolutePath) {
+                if (action != Rule.ACTION_DELETE && File(dest).canonicalPath == File(source).canonicalPath) {
                     toast(R.string.auto_dest_same)
                     return@setOnClickListener
                 }

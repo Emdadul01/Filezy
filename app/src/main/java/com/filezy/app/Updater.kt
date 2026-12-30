@@ -288,7 +288,7 @@ object Updater {
         val u = pending(a)
         bar.visibility = if (u == null) android.view.View.GONE else android.view.View.VISIBLE
         if (u == null) return
-        a.findViewById<TextView>(R.id.updateBannerText).text = "New version available: v${u.version}"
+        a.findViewById<TextView>(R.id.updateBannerText).text = a.getString(R.string.update_banner, u.version)
         bar.setOnClickListener {
             // CI files are replaced by every build, so fetch a fresh link first
             if (u.channel == CHANNEL_CI) checkNow(a, Prefs(a), silent = false) else showUpdate(a, u)
@@ -581,7 +581,7 @@ object Updater {
 
     fun install(a: Activity, apk: File) {
         if (!a.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(a, "Allow Filezy to install apps, then tap Update again", Toast.LENGTH_LONG).show()
+            Toast.makeText(a, R.string.update_allow, Toast.LENGTH_LONG).show()
             a.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))
             )
@@ -610,7 +610,7 @@ object Updater {
 
     fun checkNow(a: Activity, prefs: Prefs, silent: Boolean) {
         val channel = prefs.updateChannel
-        if (!silent) Toast.makeText(a, "Checking for updates...", Toast.LENGTH_SHORT).show()
+        if (!silent) Toast.makeText(a, R.string.update_checking, Toast.LENGTH_SHORT).show()
         thread {
             val r = lookup(a, channel)
             if (r.error == null) prefs.updateLastCheck = System.currentTimeMillis()
@@ -622,12 +622,13 @@ object Updater {
                     silent -> {}
                     r.update != null -> showUpdate(a, r.update)
                     r.error != null -> MaterialAlertDialogBuilder(a)
-                        .setTitle("Update check failed")
+                        .setTitle(R.string.update_check_failed)
                         .setMessage(r.error)
                         .setPositiveButton(android.R.string.ok, null)
                         .show()
                     else -> Toast.makeText(
-                        a, "Filezy is up to date (" + installedName(a) + (if (r.latest.isNotEmpty()) ", latest: " + r.latest else "") + ")",
+                        a, if (r.latest.isEmpty()) a.getString(R.string.update_current, installedName(a))
+                        else a.getString(R.string.update_current_latest, installedName(a), r.latest),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -642,7 +643,7 @@ object Updater {
     private fun startDownload(a: Activity, u: Update) {
         val density = a.resources.displayMetrics.density
         val pad = (24 * density).toInt()
-        val text = TextView(a).apply { this.text = "Starting..." }
+        val text = TextView(a).apply { this.text = a.getString(R.string.update_starting) }
         val bar = ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             max = 1000
@@ -655,7 +656,7 @@ object Updater {
         }
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
         val dialog = MaterialAlertDialogBuilder(a)
-            .setTitle("Downloading update")
+            .setTitle(R.string.update_downloading)
             .setView(box)
             .setCancelable(false)
             .setNegativeButton(R.string.cancel) { _, _ -> stop.set(true) }
@@ -683,7 +684,7 @@ object Updater {
                     dialog.dismiss()
                     if (stop.get() || a.isFinishing || a.isDestroyed) return@runOnUiThread
                     MaterialAlertDialogBuilder(a)
-                        .setTitle("Update failed")
+                        .setTitle(R.string.update_failed)
                         .setMessage(e.message ?: e.javaClass.simpleName)
                         .setPositiveButton(android.R.string.ok, null)
                         .show()

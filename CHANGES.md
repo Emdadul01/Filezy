@@ -1,3 +1,12 @@
+# Changes (v1.4)
+- Fix: saving a file in the editor no longer leaves it half written when storage is full or the app stops.
+- Fix: the editor asks before overwriting a file that was changed outside it.
+- Fix: duplicate delete checks again that a kept copy is still there and unchanged.
+- Fix: editors no longer freeze while waiting for root, and temporary root copies are cleaned up.
+- Fix: automation rules skip files with an unknown date and protect the top folder of SD cards and USB drives.
+- Fix: junk cleaner shows scan errors and keeps its state when the screen rotates.
+- Fix: possible crashes on the Drive backup screen, APK bundle install and renaming to very long names.
+
 # Changes (v1.3)
 - New: ZIP and other archives now show files and folders whose names start with ".".
 - Changes: CI builds are shown as 1.3-dev1, 1.3-dev2 ... instead of a long build number.

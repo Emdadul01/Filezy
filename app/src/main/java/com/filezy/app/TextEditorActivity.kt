@@ -18,6 +18,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -76,7 +77,9 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
     private var forceDirty = false
     private var discarding = false
     private var lastDirty = false
-    private var fileStamp = 0L
+    private var fileStamp: FileStamp? = null
+    private var saving = false
+    private var keepStaged = false
 
     /** Language chosen by the user, or null for automatic detection. */
     private var manualLang: Language? = null
@@ -97,19 +100,16 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         val reqPath = intent.getStringExtra(EXTRA_PATH) ?: ""
-        file = File(reqPath)
-        if (RootFiles.needsRoot(prefs, reqPath)) {
-            // a file only root can read: edit a copy, write it back with root when saving
-            val staged = RootFiles.stage(this, reqPath)
-            if (staged == null) {
-                Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show()
-                finish()
-                return
-            }
-            rootTarget = reqPath
-            file = staged
+        RootFiles.open(this, prefs, reqPath, { setContentView(ProgressBar(this)) }) { ready, target ->
+            file = ready
+            rootTarget = target
+            openEditor()
         }
+    }
+
+    private fun openEditor() {
         if (file.isFile && file.length() > MAX_EDIT) {
+            keepStaged = true // the large file viewer reads the staged copy
             startActivity(Intent(this, LargeTextActivity::class.java).putExtra(LargeTextActivity.EXTRA_PATH, file.path))
             finish()
             return
@@ -175,7 +175,8 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
 
     private fun draftFile(): File {
         val dir = File(cacheDir, "editor_drafts")
-        return File(dir, Integer.toHexString(file.absolutePath.hashCode()) + "_" + file.name.take(40))
+        val key = File(rootTarget ?: file.absolutePath)
+        return File(dir, Integer.toHexString(key.path.hashCode()) + "_" + key.name.take(40))
     }
 
     private fun load() {
@@ -186,16 +187,16 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
             var draft: DocIO.Loaded? = null
             var draftCursor = 0
             try {
+                fileStamp = FileStamp.current(file, rootTarget)
                 if (file.exists()) {
                     val l = DocIO.load(file)
                     loadedDoc = l
                     lang = LangDetect.detect(file.name, l.sample, l.lines.size <= 400)
-                    fileStamp = file.lastModified()
                     val d = draftFile()
                     val meta = File(d.path + ".meta")
                     if (d.isFile && meta.isFile) {
                         val m = meta.readLines()
-                        if (m.size >= 2 && m[0].toLongOrNull() == fileStamp) {
+                        if (m.size >= 2 && m[0].toLongOrNull() == (fileStamp?.mtime ?: 0L)) {
                             draft = DocIO.load(d)
                             draftCursor = m[1].toIntOrNull() ?: 0
                         } else {
@@ -500,13 +501,14 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
     // ------------------------------------------------------------------ save / exit
 
     private fun tryExit() {
+        if (saving) return
         if (!isDirty()) {
             finish()
             return
         }
         MaterialAlertDialogBuilder(this)
             .setMessage(R.string.unsaved_changes)
-            .setPositiveButton(R.string.save) { _, _ -> save { finish() } }
+            .setPositiveButton(R.string.save) { _, _ -> save({ finish() }) }
             .setNegativeButton(R.string.discard) { _, _ ->
                 discarding = true
                 deleteDraft()
@@ -516,9 +518,24 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
             .show()
     }
 
-    private fun save(after: (() -> Unit)? = null) {
+    private fun save(after: (() -> Unit)? = null, overwrite: Boolean = false) {
+        if (info == null || !loaded || editor.readOnly || saving) return
+        saving = true
+        thread(name = "editor-check") {
+            val changed = !overwrite && FileStamp.current(file, rootTarget) != fileStamp
+            runOnUiThread {
+                if (changed) {
+                    saving = false
+                    if (!isFinishing && !isDestroyed) FileStamp.askOverwrite(this) { save(after, true) }
+                } else {
+                    write(after)
+                }
+            }
+        }
+    }
+
+    private fun write(after: (() -> Unit)?) {
         val inf = info ?: return
-        if (!loaded || editor.readOnly) return
         val text = editor.fullText(inf.eol)
         // The state that is being written is now the clean state; a failed write marks the document dirty again.
         editor.core.undo.markClean()
@@ -529,10 +546,14 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
             val r = DocIO.save(file, text, inf)
             val rt = rootTarget
             val saved = r.ok && (rt == null || RootFiles.writeBack(file, rt))
+            // after a failed root write the target was restored, which gives it a new time
+            val stamp = if (saved || (r.ok && rt != null)) FileStamp.current(file, rt) else fileStamp
             runOnUiThread {
+                saving = false
+                fileStamp = stamp
                 if (saved) {
-                    fileStamp = file.lastModified()
                     deleteDraft()
+                    if (isDirty()) writeDraft() // edited while the save was running
                     Toast.makeText(this, if (r.charsetChanged) R.string.editor_saved_utf8 else R.string.saved, Toast.LENGTH_SHORT).show()
                     redetectLanguage()
                     updateStatus()
@@ -541,6 +562,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
                     forceDirty = true
                     lastDirty = true
                     updateTitle()
+                    writeDraft()
                     Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show()
                 }
             }
@@ -561,7 +583,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
             val d = draftFile()
             d.parentFile?.mkdirs()
             d.writeText(editor.fullText("\n"))
-            File(d.path + ".meta").writeText("$fileStamp\n${editor.doc.offsetOf(editor.core.cursor)}\n")
+            File(d.path + ".meta").writeText("${fileStamp?.mtime ?: 0L}\n${editor.doc.offsetOf(editor.core.cursor)}\n")
         } catch (e: Exception) {
             // best effort
         }
@@ -569,7 +591,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
 
     override fun onStop() {
         if (loaded && !discarding) {
-            if (isDirty()) writeDraft() else deleteDraft()
+            if (isDirty() || saving) writeDraft() else deleteDraft()
         }
         super.onStop()
     }
@@ -577,6 +599,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
     // ------------------------------------------------------------------ menu
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        if (!::editor.isInitialized) return false
         menuInflater.inflate(R.menu.code_editor_menu, menu)
         menuRef = menu
         menu.findItem(R.id.action_wrap)?.isChecked = editor.wrapLines
@@ -668,6 +691,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
+        if (rootTarget != null && !keepStaged && !saving) RootFiles.discard(this, file)
         super.onDestroy()
     }
 }

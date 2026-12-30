@@ -122,8 +122,8 @@ object DupScanner {
 
     /** Hash of the first and last 64 KB (the whole file when it is at most 128 KB). Null if unreadable. */
     private fun partialHash(f: DupFile, job: Job, cache: HashCache?): String? {
-        cache?.get('P', f)?.let { return it }
-        val md = MessageDigest.getInstance("SHA-1")
+        cache?.get('Q', f)?.let { return it }
+        val md = MessageDigest.getInstance("SHA-256")
         try {
             RandomAccessFile(f.file, "r").use { raf ->
                 val buf = ByteArray(CHUNK)
@@ -138,7 +138,7 @@ object DupScanner {
             return null
         }
         val h = hex(md.digest())
-        cache?.put('P', f, h)
+        cache?.put('Q', f, h)
         return h
     }
 

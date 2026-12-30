@@ -2504,6 +2504,7 @@ class MainActivity : AppCompatActivity() {
     }
     private fun askRename(e: FileEntry) {
         askText(R.string.rename, e.name) { name ->
+            if (!Names.isValid(name)) return@askText toast(R.string.invalid_name)
             val parent = e.file.parentFile
             if (parent == null) {
                 toast(R.string.failed)
@@ -2952,6 +2953,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun askArcRename(s: ArcSession, e: FileEntry) {
         askText(R.string.rename, e.name) { name ->
+            if (!Names.isValid(name)) return@askText toast(R.string.invalid_name)
             if (name != e.name) {
                 val path = e.path.removePrefix(ARC)
                 arcModify(s, R.string.renaming) { Archives.zipRename(s.file, path, name) }

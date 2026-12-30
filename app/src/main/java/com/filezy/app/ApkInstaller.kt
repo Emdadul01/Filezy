@@ -20,21 +20,23 @@ object ApkInstaller {
 
     /** Installs a bundle (XAPK / APKS / APKM) with a package installer session. Returns an error text or null. */
     fun installBundle(ctx: Context, bundle: File): String? {
+        if (!ctx.packageManager.canRequestPackageInstalls()) return ctx.getString(R.string.install_allow)
         val zf = try {
             ZipFile(bundle)
         } catch (e: Exception) {
-            return e.message ?: "Cannot read the file"
+            return e.message ?: ctx.getString(R.string.apk_err_read)
         }
         try {
             val entries = zf.entries().toList().filter { !it.isDirectory && it.name.lowercase().endsWith(".apk") }
-            if (entries.isEmpty()) return "No APK files inside"
+            if (entries.isEmpty()) return ctx.getString(R.string.apk_err_none)
             val installer = ctx.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             val id = installer.createSession(params)
             val session = installer.openSession(id)
             try {
-                for (e in entries) {
-                    val name = e.name.substringAfterLast('/')
+                for ((i, e) in entries.withIndex()) {
+                    // two folders may hold an APK with the same name
+                    val name = "${i}_" + e.name.substringAfterLast('/')
                     zf.getInputStream(e).use { ins ->
                         session.openWrite(name, 0, e.size).use { out ->
                             ins.copyTo(out)
@@ -49,7 +51,7 @@ object ApkInstaller {
                 session.commit(pi.intentSender)
             } catch (e: Exception) {
                 session.abandon()
-                return e.message ?: "Install error"
+                return e.message ?: ctx.getString(R.string.apk_err_install)
             } finally {
                 session.close()
             }

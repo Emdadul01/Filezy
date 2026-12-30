@@ -1104,6 +1104,7 @@ class DualPaneActivity : AppCompatActivity() {
         if (items.size != 1) return
         val e = items[0]
         askText(R.string.rename, e.name) { name ->
+            if (!Names.isValid(name)) return@askText toast(R.string.invalid_name)
             val parent = e.file.parentFile
             if (parent == null) {
                 toast(R.string.failed)

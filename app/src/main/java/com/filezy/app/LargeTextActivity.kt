@@ -262,6 +262,7 @@ class LargeTextActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (isFinishing) intent.getStringExtra(EXTRA_PATH)?.let { RootFiles.discard(this, File(it)) }
         try {
             raf.close()
         } catch (e: Exception) {

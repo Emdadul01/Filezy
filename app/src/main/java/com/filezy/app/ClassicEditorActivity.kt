@@ -21,6 +21,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -57,6 +58,9 @@ class ClassicEditorActivity : AppCompatActivity() {
     private var menuRef: Menu? = null
     private var saved = ""
     private var loaded = false
+    private var saving = false
+    private var keepStaged = false
+    private var fileStamp: FileStamp? = null
     private var lang: SyntaxHighlighter.Lang? = null
     private var dark = false
     private var highlightVersion = 0
@@ -69,18 +73,16 @@ class ClassicEditorActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         val reqPath = intent.getStringExtra(EXTRA_PATH) ?: ""
-        file = File(reqPath)
-        if (RootFiles.needsRoot(prefs, reqPath)) {
-            val staged = RootFiles.stage(this, reqPath)
-            if (staged == null) {
-                Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show()
-                finish()
-                return
-            }
-            rootTarget = reqPath
-            file = staged
+        RootFiles.open(this, prefs, reqPath, { setContentView(ProgressBar(this)) }) { ready, target ->
+            file = ready
+            rootTarget = target
+            openEditor()
         }
+    }
+
+    private fun openEditor() {
         if (file.isFile && file.length() > MAX_EDIT) {
+            keepStaged = true
             startActivity(Intent(this, LargeTextActivity::class.java).putExtra(LargeTextActivity.EXTRA_PATH, file.path))
             finish()
             return
@@ -133,6 +135,7 @@ class ClassicEditorActivity : AppCompatActivity() {
         })
 
         thread {
+            fileStamp = FileStamp.current(file, rootTarget)
             val text = try {
                 file.readText()
             } catch (e: Exception) {
@@ -282,33 +285,45 @@ class ClassicEditorActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- save / exit
 
     private fun tryExit() {
+        if (saving) return
         if (!isDirty()) {
             finish()
             return
         }
         MaterialAlertDialogBuilder(this)
             .setMessage(R.string.unsaved_changes)
-            .setPositiveButton(R.string.save) { _, _ -> save { finish() } }
+            .setPositiveButton(R.string.save) { _, _ -> save({ finish() }) }
             .setNegativeButton(R.string.discard) { _, _ -> finish() }
             .setNeutralButton(R.string.cancel, null)
             .show()
     }
 
-    private fun save(after: (() -> Unit)? = null) {
-        if (!loaded) return
+    private fun save(after: (() -> Unit)? = null, overwrite: Boolean = false) {
+        if (!loaded || saving) return
+        saving = true
         val text = edit.text.toString()
         thread {
-            val ok = try {
-                file.writeText(text)
-                val rt = rootTarget
-                rt == null || (RootFiles.allowed(prefs, rt, true) && RootFiles.writeBack(file, rt))
+            val rt = rootTarget
+            val changed = !overwrite && FileStamp.current(file, rt) != fileStamp
+            val ok = !changed && try {
+                if (rt != null && !RootFiles.allowed(prefs, rt, true)) {
+                    false
+                } else {
+                    SafeWrite.replace(file) { it.write(text.toByteArray()) }
+                    rt == null || RootFiles.writeBack(file, rt)
+                }
             } catch (e: Exception) {
                 false
             }
+            val stamp = if (changed) fileStamp else FileStamp.current(file, rt)
             runOnUiThread {
-                if (ok) {
+                saving = false
+                fileStamp = stamp
+                if (changed) {
+                    if (!isFinishing && !isDestroyed) FileStamp.askOverwrite(this) { save(after, true) }
+                } else if (ok) {
                     saved = text
-                    title = displayName
+                    title = (if (isDirty()) "* " else "") + displayName
                     Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
                     after?.invoke()
                 } else {
@@ -327,6 +342,7 @@ class ClassicEditorActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        if (!::undo.isInitialized) return false
         menuInflater.inflate(R.menu.editor_menu, menu)
         menuRef = menu
         menu.findItem(R.id.action_wrap)?.isChecked = prefs.editorWrap
@@ -408,6 +424,7 @@ class ClassicEditorActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(highlightRunnable)
+        if (rootTarget != null && !keepStaged && !saving) RootFiles.discard(this, file)
         super.onDestroy()
     }
 }

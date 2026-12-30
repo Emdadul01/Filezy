@@ -470,12 +470,14 @@ class DriveBackupActivity : AppCompatActivity(), DriveBackupRunner.Listener {
                 if (t.email != oldEmail) BackupEngine.cleanup(app, emptySet()) // unfinished uploads belong to the old account
                 DriveBackupScheduler.sync(app, true)
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     toast(R.string.drv_signin_done)
                     updateUi()
                     loadBackups()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     updateUi()
                     showMessage(R.string.drv_title, getString(R.string.drv_signin_failed, e.message ?: e.javaClass.simpleName))
                 }
@@ -644,6 +646,7 @@ class DriveBackupActivity : AppCompatActivity(), DriveBackupRunner.Listener {
                 val list: List<RemoteBackup> = if (root.isEmpty()) emptyList() else api.listBackups(root)
                 if (root.isNotEmpty()) prefs.drvRootId = root
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     backups = list
                     loadingList = false
                     listMessage = ""
@@ -651,6 +654,7 @@ class DriveBackupActivity : AppCompatActivity(), DriveBackupRunner.Listener {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     backups = emptyList()
                     loadingList = false
                     listMessage = getString(R.string.drv_error, e.message ?: e.javaClass.simpleName)
@@ -678,11 +682,12 @@ class DriveBackupActivity : AppCompatActivity(), DriveBackupRunner.Listener {
                     try {
                         DriveApi(app, id).delete(b.id)
                         runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
                             toast(R.string.drv_deleted)
                             loadBackups()
                         }
                     } catch (e: Exception) {
-                        runOnUiThread { showMessage(R.string.drv_title, getString(R.string.drv_error, e.message ?: "")) }
+                        runOnUiThread { if (!isFinishing && !isDestroyed) showMessage(R.string.drv_title, getString(R.string.drv_error, e.message ?: "")) }
                     }
                 }
             }

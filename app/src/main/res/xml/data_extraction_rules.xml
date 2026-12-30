@@ -4,12 +4,14 @@
         <exclude domain="sharedpref" path="filezy_drive.xml" />
         <exclude domain="sharedpref" path="filezy_drive_state.xml" />
         <exclude domain="sharedpref" path="filezy_github.xml" />
+        <exclude domain="sharedpref" path="filezy_github_data.xml" />
         <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="filezy_drive.xml" />
         <exclude domain="sharedpref" path="filezy_drive_state.xml" />
         <exclude domain="sharedpref" path="filezy_github.xml" />
+        <exclude domain="sharedpref" path="filezy_github_data.xml" />
         <exclude domain="external" path="." />
     </device-transfer>
 </data-extraction-rules>

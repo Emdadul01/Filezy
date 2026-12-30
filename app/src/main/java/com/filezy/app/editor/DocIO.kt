@@ -2,7 +2,6 @@ package com.filezy.app.editor
 
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.Charset
@@ -255,15 +254,9 @@ object DocIO {
         }
         return try {
             val bom = if (changed) null else info.bom
-            FileOutputStream(file).use { out ->
+            com.filezy.app.SafeWrite.replace(file) { out ->
                 if (bom != null) out.write(bom)
                 out.write(bytes)
-                out.flush()
-                try {
-                    out.fd.sync()
-                } catch (e: Exception) {
-                    // not fatal
-                }
             }
             if (changed) {
                 info.charset = cs

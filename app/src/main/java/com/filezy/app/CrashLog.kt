@@ -54,16 +54,16 @@ object CrashLog {
         asked = true
         val text = try { f.readText() } catch (_: Exception) { return }
         MaterialAlertDialogBuilder(activity)
-            .setTitle("Filezy crashed last time")
-            .setMessage("Copy the report and send it to the developer. It may contain file names, so check it before sharing.")
-            .setPositiveButton("Copy report") { _, _ ->
+            .setTitle(R.string.crash_title)
+            .setMessage(R.string.crash_message)
+            .setPositiveButton(R.string.crash_copy) { _, _ ->
                 val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Filezy crash report", text))
+                clipboard.setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.crash_clip), text))
                 f.delete()
-                Toast.makeText(activity, "Report copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, R.string.crash_copied, Toast.LENGTH_SHORT).show()
             }
-            .setNeutralButton("Delete") { _, _ -> f.delete() }
-            .setNegativeButton("Later", null)
+            .setNeutralButton(R.string.delete) { _, _ -> f.delete() }
+            .setNegativeButton(R.string.crash_later, null)
             .show()
     }
 }

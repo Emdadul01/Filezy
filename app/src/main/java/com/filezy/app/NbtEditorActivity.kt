@@ -74,6 +74,8 @@ class NbtEditorActivity : PlainActivity() {
     private var origPath = ""
     private var doc: NbtDoc? = null
     private var dirty = false
+    private var saving = false
+    private var fileStamp: FileStamp? = null
     private var backedUp = false
     private var commonOpen = true
     private var filter = ""
@@ -88,17 +90,15 @@ class NbtEditorActivity : PlainActivity() {
             finish()
             return
         }
-        file = File(origPath)
-        if (RootFiles.needsRoot(prefs, origPath)) {
-            val staged = RootFiles.stage(this, origPath)
-            if (staged == null) {
-                toast(R.string.failed)
-                finish()
-                return
-            }
-            rootTarget = origPath
-            file = staged
+        RootFiles.open(this, prefs, origPath, { content.addView(android.widget.ProgressBar(this)) }) { ready, target ->
+            content.removeAllViews()
+            file = ready
+            rootTarget = target
+            openEditor()
         }
+    }
+
+    private fun openEditor() {
         updateTitle()
 
         val root = LinearLayout(this)
@@ -130,13 +130,14 @@ class NbtEditorActivity : PlainActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (saving) return
                 if (!dirty) {
                     finish()
                     return
                 }
                 MaterialAlertDialogBuilder(this@NbtEditorActivity)
                     .setMessage(R.string.unsaved_changes)
-                    .setPositiveButton(R.string.save) { _, _ -> save { finish() } }
+                    .setPositiveButton(R.string.save) { _, _ -> save({ finish() }) }
                     .setNegativeButton(R.string.discard) { _, _ -> finish() }
                     .setNeutralButton(R.string.cancel, null)
                     .show()
@@ -145,6 +146,7 @@ class NbtEditorActivity : PlainActivity() {
 
         val f = file
         thread {
+            fileStamp = FileStamp.current(f, rootTarget)
             val r = runCatching { Nbt.read(f.readBytes()) }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -164,6 +166,11 @@ class NbtEditorActivity : PlainActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (rootTarget != null && !saving) RootFiles.discard(this, file)
+        super.onDestroy()
     }
 
     private fun updateTitle() {
@@ -472,10 +479,13 @@ class NbtEditorActivity : PlainActivity() {
 
     // ------------------------------------------------------------------ save
 
-    private fun save(after: (() -> Unit)? = null) {
+    private fun save(after: (() -> Unit)? = null, overwrite: Boolean = false) {
         val d = doc ?: return
+        if (saving) return
+        saving = true
         thread {
-            val ok = try {
+            val changed = !overwrite && FileStamp.current(file, rootTarget) != fileStamp
+            val ok = !changed && try {
                 val bytes = Nbt.write(d)
                 val rt = rootTarget
                 if (rt != null && !RootFiles.allowed(prefs, rt, true)) {
@@ -493,15 +503,20 @@ class NbtEditorActivity : PlainActivity() {
                         }
                         backedUp = true
                     }
-                    file.writeBytes(bytes)
+                    SafeWrite.replace(file) { it.write(bytes) }
                     rt == null || RootFiles.writeBack(file, rt)
                 }
             } catch (e: Throwable) {
                 false
             }
+            val stamp = if (changed) fileStamp else FileStamp.current(file, rootTarget)
             runOnUiThread {
+                saving = false
+                fileStamp = stamp
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (ok) {
+                if (changed) {
+                    FileStamp.askOverwrite(this) { save(after, true) }
+                } else if (ok) {
                     dirty = false
                     updateTitle()
                     toast(R.string.saved)

@@ -91,6 +91,7 @@ object JunkScanner {
             return true
         }
 
+        if (root.listFiles() == null) throw java.io.IOException(ctx.getString(R.string.junk_no_access))
         walk(root)
         return out
     }
