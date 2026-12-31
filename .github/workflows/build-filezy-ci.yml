@@ -82,7 +82,7 @@ jobs:
              && git merge-base --is-ancestor "$prev_sha" "$GITHUB_SHA" 2>/dev/null; then
             rev="${prev_sha}..${GITHUB_SHA}"; limit=15
           fi
-          git log --no-merges -n "$limit" --format='- %s%n%b' "$rev" | awk -f .github/scripts/changelog.awk > groups.md || : > groups.md
+          git log --no-merges -n "$limit" --format='- %B' "$rev" | awk -f .github/scripts/changelog.awk > groups.md || : > groups.md
           if [ ! -s groups.md ]; then
             if [ "$prev_sha" = "${GITHUB_SHA:0:7}" ]; then msg="Built again from the same code"; else msg="Small changes (no description was written for this push)"; fi
             printf '#### Changes\n- %s\n\n' "$msg" > groups.md
