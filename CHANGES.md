@@ -1,4 +1,6 @@
 # Changes (v1.4)
+- Fix: renaming opens the keyboard with the name selected (without the extension).
+- Fix: changing only upper or lower case in a name works, and OK without a change no longer says "already exists".
 - Fix: "Replace" when pasting a file into its own folder with root no longer deletes it.
 - Fix: replacing files and folders keeps the old one until the new one is complete (paste, extract, folder compare).
 - Fix: GitHub mirror push no longer deletes repository files that are ignored or could not be read on the phone.

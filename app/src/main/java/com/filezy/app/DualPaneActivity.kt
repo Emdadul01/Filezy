@@ -1103,229 +1103,23 @@ class DualPaneActivity : AppCompatActivity() {
         }
         if (items.size != 1) return
         val e = items[0]
-        askText(R.string.rename, e.name) { name ->
+        askText(R.string.rename, e.name, e.isDir) { name ->
             if (!Names.isValid(name)) return@askText toast(R.string.invalid_name)
             val parent = e.file.parentFile
             if (parent == null) {
                 toast(R.string.failed)
             } else {
-                val target = File(parent, name)
                 val viaRoot = FileTransfer.rootAllowed(prefs, parent.path, true) && !parent.canWrite()
                 thread {
-                    val exists = if (viaRoot) RootShell.exists(target.path) else target.exists()
-                    val ok = !exists && (if (viaRoot) RootShell.move(e.path, target.path) else e.file.renameTo(target))
+                    val result = Renamer.rename(e.file, name, viaRoot)
                     runOnUiThread {
-                        if (exists) toast(R.string.already_exists) else if (!ok) toast(R.string.failed)
+                        if (result == Renamer.EXISTS) toast(R.string.already_exists) else if (result == Renamer.FAILED) toast(R.string.failed)
                         src.adapter.clearSelection()
                         src.updateSelection()
                         updateActions()
                         panes.forEach { it.refresh() }
                     }
                 }
-            }
-        }
-    }
-
-    private fun newFolder() {
-        val p = panes[activeIndex]
-        askText(R.string.new_folder, "") { name ->
-            val parent = p.dir
-            val target = File(parent, name)
-            val viaRoot = FileTransfer.rootAllowed(prefs, parent.path, true) && !parent.canWrite()
-            thread {
-                val exists = if (viaRoot) RootShell.exists(target.path) else target.exists()
-                val ok = !exists && (if (viaRoot) RootShell.mkdir(target.path) else target.mkdirs())
-                runOnUiThread {
-                    if (exists) toast(R.string.already_exists) else if (!ok) toast(R.string.failed)
-                    panes.forEach { it.refresh() }
-                }
-            }
-        }
-    }
-
-    private fun showMore() {
-        val src = selectionPane()
-        if (src == null) {
-            toast(R.string.dual_select_first)
-            return
-        }
-        val items = src.adapter.selectedEntries()
-        if (items.isEmpty()) return
-        val single = items.size == 1
-        val first = items[0]
-        val labels = ArrayList<String>()
-        val actions = ArrayList<() -> Unit>()
-
-        labels.add(getString(R.string.select_all))
-        actions.add {
-            src.adapter.selectAll()
-            src.updateSelection()
-            updateActions()
-        }
-        if (single && first.isDir) {
-            labels.add(getString(R.string.dual_open_new_tab))
-            actions.add {
-                src.adapter.clearSelection()
-                src.addTab(first.file)
-            }
-        }
-        if (single && !first.isDir) {
-            val type = Archives.detect(first)
-            if (type != null && first.ext != "apk") {
-                labels.add(getString(R.string.extract_here))
-                actions.add { extract(first.file, type, first.file.parentFile ?: src.dir, null) }
-                labels.add(getString(R.string.dual_extract_other))
-                actions.add { extract(first.file, type, panes[1 - src.index].dir, null) }
-            }
-            labels.add(getString(R.string.open_with))
-            actions.add { FileOpener.openWith(this, first.file, true) }
-        }
-        labels.add(getString(R.string.compress))
-        actions.add { showCompressDialog(items, src.dir) }
-        if (items.all { !it.isDir }) {
-            labels.add(getString(R.string.share))
-            actions.add { shareFiles(items) }
-        }
-        labels.add(getString(R.string.wd_send_via))
-        actions.add {
-            startActivity(
-                Intent(this, WifiDirectActivity::class.java)
-                    .putExtra(WifiDirectActivity.EXTRA_PATHS, items.map { it.file.absolutePath }.toTypedArray())
-            )
-        }
-        labels.add(getString(R.string.properties))
-        actions.add { if (single) PropertiesDialog.show(this, first) else PropertiesDialog.showMulti(this, items) }
-
-        MaterialAlertDialogBuilder(this)
-            .setItems(labels.toTypedArray()) { _, i -> actions[i]() }
-            .show()
-    }
-
-    private fun shareFiles(items: List<FileEntry>) {
-        val files = items.filter { !it.isDir }.map { it.file }.filter { it.canRead() }
-        if (files.isEmpty()) return
-        try {
-            val uris = ArrayList(files.map { FileProvider.getUriForFile(this, "$packageName.fileprovider", it) })
-            val intent = if (uris.size == 1) {
-                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
-            } else {
-                Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            }
-            intent.type = "*/*"
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(intent, getString(R.string.share)))
-        } catch (e: Exception) {
-            toast(R.string.failed)
-        }
-    }
-
-    // ================================================================ compress
-
-    private fun showCompressDialog(items: List<FileEntry>, currentDir: File) {
-        CompressScreen.show(this, prefs, items, currentDir) { o ->
-            val type = o.type
-            val level = o.level
-            val pw = o.password
-            val encryption = o.encryption
-            val volumeBytes = o.volumeBytes
-            val deleteSources = o.deleteSources
-            val sources = items.map { it.file }
-            val dir = if (prefs.useArchiveFolder && prefs.archiveFolder.isNotEmpty()) {
-                File(prefs.archiveFolder).also { it.mkdirs() }
-            } else {
-                currentDir
-            }
-            val out = FileOps.uniqueTarget(dir, o.name + type.ext) {
-                it.exists() || File(it.path + ".001").exists()
-            }
-            panes.forEach {
-                it.adapter.clearSelection()
-                it.updateSelection()
-            }
-            updateActions()
-            requestNotificationPermission()
-            JobQueue.enqueue(
-                this,
-                getString(R.string.compressing) + " " + out.name,
-                "compress",
-                CompressMeta(items)
-            ) { job ->
-                Archives.compress(sources, out, type, level, pw, job, volumeBytes, encryption)
-                // only reached when the archive was created successfully
-                if (deleteSources) {
-                    for (f in sources) {
-                        job.check()
-                        if (FileOps.isInside(out, f)) continue // never delete the folder that holds the new archive
-                        job.report(f.name, 0, 0)
-                        val viaRoot = FileTransfer.rootAllowed(prefs, f.path, true) && f.parentFile?.canWrite() != true
-                        if (viaRoot) RootShell.delete(f.path) else FileOps.delete(f, job)
-                    }
-                }
-                null
-            }
-        }
-    }
-
-    // ================================================================ extract
-
-    private fun extract(arc: File, type: ArchiveType, dest: File, pw: String?) {
-        val existed = dest.exists()
-        requestNotificationPermission()
-        JobQueue.enqueue(
-            this,
-            getString(R.string.extracting) + " " + arc.name,
-            "extract",
-            ExtractMeta(arc, type, dest, existed, false)
-        ) { job ->
-            Archives.extract(arc, type, pw, dest, job)
-        }
-    }
-
-    // ================================================================ jobs
-
-    private fun updateTaskBar() {
-        val t = JobQueue.current()
-        if (t == null) {
-            taskBar.visibility = View.GONE
-            return
-        }
-        taskBar.visibility = View.VISIBLE
-        val queued = JobQueue.queuedCount()
-        taskTitle.text = t.title + (if (t.job.paused) " (" + getString(R.string.paused) + ")" else "") +
-            (if (queued > 0) "   +$queued" else "")
-        taskText.text = t.text
-        if (t.percent >= 0) {
-            taskProgress.isIndeterminate = false
-            taskProgress.progress = t.percent
-        } else {
-            taskProgress.isIndeterminate = !t.job.paused
-        }
-        taskPause.text = getString(if (t.job.paused) R.string.resume else R.string.pause)
-    }
-
-    private fun handleFinished(task: JobQueue.Task) {
-        val err = task.error
-        val meta = task.meta
-        if (err is CancelledException) {
-            toast(R.string.cancelled)
-            panes.forEach { it.refresh() }
-            return
-        }
-        if (meta is ExtractMeta && (err is PasswordRequired || err is WrongPassword)) {
-            if (!meta.existed) meta.dest.deleteRecursively()
-            askPassword(err is WrongPassword) { extract(meta.arc, meta.type, meta.dest, it) }
-            return
-        }
-        if (err != null) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.failed)
-                .setMessage(err.message ?: err.javaClass.simpleName)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
-        } else {
-            when (task.kind) {
-                "paste", "delete" -> if (((task.result as? Int) ?: 0) > 0) toast(R.string.some_failed)
-                "extract" -> toast(R.string.extracted)
             }
         }
         panes.forEach { it.refresh() }
@@ -1341,11 +1135,10 @@ class DualPaneActivity : AppCompatActivity() {
 
     // ================================================================ dialogs
 
-    private fun askText(titleRes: Int, initial: String, onOk: (String) -> Unit) {
+    private fun askText(titleRes: Int, initial: String, isDir: Boolean = false, onOk: (String) -> Unit) {
         val input = EditText(this)
         input.setText(initial)
         input.setSingleLine()
-        input.setSelection(0, initial.substringBeforeLast('.', initial).length)
         val box = FrameLayout(this)
         box.setPadding(dp(20), dp(10), dp(20), 0)
         box.addView(input, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -1357,7 +1150,8 @@ class DualPaneActivity : AppCompatActivity() {
                 if (text.isNotEmpty() && !text.contains('/')) onOk(text)
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .create()
+            .showNameInput(input, isDir)
     }
 
     private fun askPassword(wrong: Boolean, onOk: (String) -> Unit) {

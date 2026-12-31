@@ -2512,19 +2512,17 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
     private fun askRename(e: FileEntry) {
-        askText(R.string.rename, e.name) { name ->
+        askText(R.string.rename, e.name, e.isDir) { name ->
             if (!Names.isValid(name)) return@askText toast(R.string.invalid_name)
             val parent = e.file.parentFile
             if (parent == null) {
                 toast(R.string.failed)
             } else {
-                val target = File(parent, name)
                 val viaRoot = rootAllowed(parent.path, true) && !parent.canWrite()
                 thread {
-                    val exists = if (viaRoot) RootShell.exists(target.path) else target.exists()
-                    val ok = !exists && (if (viaRoot) RootShell.move(e.path, target.path) else e.file.renameTo(target))
+                    val result = Renamer.rename(e.file, name, viaRoot)
                     runOnUiThread {
-                        if (exists) toast(R.string.already_exists) else if (!ok) toast(R.string.failed)
+                        if (result == Renamer.EXISTS) toast(R.string.already_exists) else if (result == Renamer.FAILED) toast(R.string.failed)
                         actionMode?.finish()
                         refresh()
                     }
@@ -2533,11 +2531,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun askText(titleRes: Int, initial: String, onOk: (String) -> Unit) {
+    private fun askText(titleRes: Int, initial: String, isDir: Boolean = false, onOk: (String) -> Unit) {
         val input = EditText(this).apply {
             setText(initial)
             setSingleLine()
-            setSelection(0, initial.substringBeforeLast('.', initial).length)
         }
         val box = FrameLayout(this).apply {
             setPadding(dp(20), dp(10), dp(20), 0)
@@ -2554,7 +2551,8 @@ class MainActivity : AppCompatActivity() {
                 if (text.isNotEmpty() && !text.contains('/')) onOk(text)
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .create()
+            .showNameInput(input, isDir)
     }
 
     // ================================================================ archives
@@ -2945,7 +2943,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun askArcRename(s: ArcSession, e: FileEntry) {
-        askText(R.string.rename, e.name) { name ->
+        askText(R.string.rename, e.name, e.isDir) { name ->
             if (!Names.isValid(name)) return@askText toast(R.string.invalid_name)
             if (name != e.name) {
                 val path = e.path.removePrefix(ARC)

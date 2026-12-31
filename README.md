@@ -13,7 +13,7 @@ A file manager for Android.
 - Google Drive backup
 - Wi-Fi Direct transfer and a local HTTP server
 - Archive password recovery (arm64 only, for your own files)
- 
+
 ## Requirements
 Android 8.0 or newer.
 
