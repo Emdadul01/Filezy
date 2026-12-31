@@ -76,6 +76,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
     private var loaded = false
     private var forceDirty = false
     private var discarding = false
+    private var draftPending = false
     private var lastDirty = false
     private var fileStamp: FileStamp? = null
     private var saving = false
@@ -186,27 +187,31 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
             var lang: LangDetect.Result? = null
             var draft: DocIO.Loaded? = null
             var draftCursor = 0
+            var changedOutside = false
             try {
                 fileStamp = FileStamp.current(file, rootTarget)
                 if (file.exists()) {
                     val l = DocIO.load(file)
                     loadedDoc = l
                     lang = LangDetect.detect(file.name, l.sample, l.lines.size <= 400)
-                    val d = draftFile()
-                    val meta = File(d.path + ".meta")
-                    if (d.isFile && meta.isFile) {
-                        val m = meta.readLines()
-                        if (m.size >= 2 && m[0].toLongOrNull() == (fileStamp?.mtime ?: 0L)) {
-                            draft = DocIO.load(d)
-                            draftCursor = m[1].toIntOrNull() ?: 0
-                        } else {
-                            d.delete()
-                            meta.delete()
-                        }
-                    }
                 } else {
                     loadedDoc = DocIO.Loaded(arrayListOf(""), DocInfo(Charsets.UTF_8, null, "\n", "    "), "")
                     lang = LangDetect.detect(file.name, "", true)
+                }
+                // unsaved text is never thrown away here: if the file changed meanwhile, the person chooses
+                val d = draftFile()
+                val meta = File(d.path + ".meta")
+                if (d.isFile && meta.isFile) {
+                    val m = meta.readLines()
+                    val saved = DocIO.load(d)
+                    changedOutside = m.getOrNull(0)?.toLongOrNull() != (fileStamp?.mtime ?: 0L)
+                    if (changedOutside && saved.lines == loadedDoc?.lines) {
+                        d.delete() // same text as the file: nothing to choose
+                        meta.delete()
+                    } else {
+                        draft = saved
+                        draftCursor = m.getOrNull(1)?.toIntOrNull() ?: 0
+                    }
                 }
             } catch (e: Throwable) {
                 failed = true
@@ -232,11 +237,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
                     Toast.makeText(this, R.string.editor_binary, Toast.LENGTH_LONG).show()
                 }
                 if (dr != null) {
-                    val text = dr.lines.joinToString("\n")
-                    editor.core.replaceRange(0L, editor.doc.end(), text)
-                    editor.core.setCursor(editor.doc.posOf(draftCursor))
-                    editor.core.undo.breakMerge()
-                    Toast.makeText(this, R.string.editor_recovered, Toast.LENGTH_SHORT).show()
+                    if (changedOutside) draftPending = true else applyDraft(dr.lines, draftCursor)
                 }
                 loaded = true
                 loadingView.visibility = View.GONE
@@ -246,8 +247,34 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
                 updateTitle()
                 updateUndoState()
                 updateStatus()
+                if (dr != null && draftPending) askDraft(dr.lines, draftCursor)
             }
         }
+    }
+
+    private fun applyDraft(lines: List<String>, cursor: Int) {
+        editor.core.replaceRange(0L, editor.doc.end(), lines.joinToString("\n"))
+        editor.core.setCursor(editor.doc.posOf(cursor))
+        editor.core.undo.breakMerge()
+        Toast.makeText(this, R.string.editor_recovered, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun askDraft(lines: List<String>, cursor: Int) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.editor_draft_title)
+            .setMessage(R.string.editor_draft_message)
+            .setPositiveButton(R.string.editor_draft_mine) { _, _ ->
+                draftPending = false
+                applyDraft(lines, cursor)
+                onDocumentChanged()
+            }
+            .setNegativeButton(R.string.editor_draft_disk) { _, _ ->
+                draftPending = false
+                deleteDraft()
+            }
+            // Back / tap outside: leave the editor and keep the draft for next time
+            .setOnCancelListener { finish() }
+            .show()
     }
 
     private fun effectiveLanguage(): Language {
@@ -590,7 +617,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
     }
 
     override fun onStop() {
-        if (loaded && !discarding) {
+        if (loaded && !discarding && !draftPending) {
             if (isDirty() || saving) writeDraft() else deleteDraft()
         }
         super.onStop()

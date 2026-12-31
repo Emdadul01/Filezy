@@ -83,8 +83,16 @@ object FileTransfer {
                     val action = decisions[e.path]
                     if (action == PasteConflicts.SKIP) continue
                     val named = File(dest, e.name)
-                    // never "replace" a file with itself (copy into its own folder)
-                    val replace = action == PasteConflicts.REPLACE && (viaRoot || !sameFile(src, named))
+                    var replace = action == PasteConflicts.REPLACE
+                    // never "replace" a file with itself (copy into its own folder), with root or without
+                    if (replace) {
+                        val same = if (viaRoot) src.path == named.path || RootShell.sameFile(src.path, named.path)
+                            else sameFile(src, named)
+                        // nor merge a folder into a folder that contains it: that would write into the source
+                        val mergeIntoParent = e.isDir && FileOps.isInside(src, named) &&
+                            (if (viaRoot) RootShell.isDir(named.path) else named.isDirectory)
+                        if (same || mergeIntoParent) replace = false
+                    }
                     if (viaRoot) {
                         val target = if (replace) named else FileOps.uniqueTarget(dest, e.name) { RootShell.exists(it.path) }
                         val ok = rootTransfer(e, target, cut, replace)
@@ -123,9 +131,9 @@ object FileTransfer {
         job: Job,
         prog: FileOps.Progress
     ): Boolean {
-        // file <-> folder with the same name: the old one has to go first
+        // file <-> folder with the same name: build the new one next to it, swap only when it is complete
         if (replace && target.exists() && target.isDirectory != isDir) {
-            if (!FileOps.delete(target, job)) return false
+            return replaceOtherKind(src, target, cut, job, prog)
         }
         if (cut) {
             if (!src.renameTo(target)) {
@@ -140,7 +148,8 @@ object FileTransfer {
             val tmp = FileOps.uniqueTarget(target.parentFile ?: return false, "." + target.name + ".part") { it.exists() }
             try {
                 FileOps.copy(src, tmp, job, prog)
-                if (!target.delete() || !tmp.renameTo(target)) {
+                // renaming over the old file replaces it in one step
+                if (!tmp.renameTo(target)) {
                     tmp.delete()
                     return false
                 }
@@ -155,13 +164,30 @@ object FileTransfer {
         return true
     }
 
+    private fun replaceOtherKind(src: File, target: File, cut: Boolean, job: Job, prog: FileOps.Progress): Boolean {
+        val tmp = File(target.parentFile, ".fz-new-" + System.nanoTime())
+        val moved = cut && src.renameTo(tmp)
+        var done = false
+        try {
+            if (!moved) FileOps.copy(src, tmp, job, prog)
+            done = FileOps.swapIn(tmp, target)
+        } finally {
+            if (!done) {
+                if (moved) tmp.renameTo(src) else FileOps.delete(tmp, Job())
+            }
+        }
+        if (!done) return false
+        // the source may have been inside the folder that was replaced: then it is gone already
+        return !cut || moved || !src.exists() || FileOps.delete(src, job)
+    }
+
     private fun rootTransfer(e: FileEntry, target: File, cut: Boolean, replace: Boolean): Boolean {
         if (replace && RootShell.exists(target.path)) {
             if (e.isDir && RootShell.isDir(target.path)) {
                 // folder onto folder: merge
                 return RootShell.mergeCopy(e.path, target.path) && (!cut || RootShell.delete(e.path))
             }
-            if (!RootShell.delete(target.path)) return false
+            return RootShell.replace(e.path, target.path, cut)
         }
         return if (cut) RootShell.move(e.path, target.path) else RootShell.copy(e.path, target.path)
     }

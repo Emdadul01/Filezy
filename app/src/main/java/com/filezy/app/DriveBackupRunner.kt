@@ -50,7 +50,9 @@ object DriveBackupRunner {
         val ok: Boolean,
         val cancelled: Boolean,
         val signInNeeded: Boolean,
-        val retry: Boolean
+        val retry: Boolean,
+        /** Finished, but something could not be backed up: said even when success messages are switched off. */
+        val partial: Boolean = false
     )
 
     interface Listener {
@@ -273,7 +275,10 @@ object DriveBackupRunner {
                 ), c
             ) { t, d, n -> progress(app, t, d, n) }
             val ok = results.none { it.status == FolderResult.FAILED }
-            Outcome(KIND_BACKUP, title, summarize(app, results), ok, false, false, !ok && results.any { it.message.startsWith("Network") })
+            Outcome(
+                KIND_BACKUP, title, summarize(app, results), ok, false, false,
+                !ok && results.any { it.message.startsWith("Network") }, results.any { it.skipped > 0 }
+            )
         } catch (e: Exception) {
             errorOutcome(app, KIND_BACKUP, c, e)
         }
@@ -285,6 +290,11 @@ object DriveBackupRunner {
         val empty = rs.count { it.status == FolderResult.EMPTY }
         val bad = rs.filter { it.status == FolderResult.FAILED }
         val parts = ArrayList<String>()
+        // first, so the one-line notification shows it
+        for (r in rs.filter { it.skipped > 0 }) {
+            val id = if (r.status == FolderResult.UNCHANGED) R.string.drv_sum_still_skipped else R.string.drv_sum_skipped
+            parts.add(app.getString(id, r.dir.name, r.skipped))
+        }
         if (ok.isNotEmpty()) {
             parts.add(app.getString(R.string.drv_sum_done, ok.size, Formatter.formatShortFileSize(app, ok.sumOf { it.bytes })))
         }
@@ -366,10 +376,11 @@ object DriveBackupNotifier {
         try {
             NotificationManagerCompat.from(ctx).cancel(ID)
             // a quiet success of a scheduled run, or a cancel, needs no message
-            if (o.cancelled || (scheduled && o.ok && !notifyOnSuccess)) return
+            if (o.cancelled || (scheduled && o.ok && !o.partial && !notifyOnSuccess)) return
             ensureChannel(ctx)
             val head = when {
                 o.signInNeeded -> ctx.getString(R.string.drv_notif_signin)
+                o.ok && o.partial -> ctx.getString(R.string.drv_notif_partial)
                 o.ok -> ctx.getString(if (o.kind == DriveBackupRunner.KIND_RESTORE) R.string.drv_notif_restored else R.string.drv_notif_done)
                 else -> ctx.getString(R.string.task_failed)
             }

@@ -47,7 +47,9 @@ class PushPlan(
     val sensitive: List<String> = emptyList(),
     val bigFiles: List<String> = emptyList(),
     /** Absolute path of the pushed folder. */
-    val rootPath: String = ""
+    val rootPath: String = "",
+    /** Mirror mode: repository files left alone because their local side was ignored or could not be read. */
+    val kept: Int = 0
 ) {
     val isEmpty: Boolean get() = added.isEmpty() && changed.isEmpty() && deleted.isEmpty()
     val uploadBytes: Long get() = (added + changed).sumOf { it.local.size }
@@ -63,7 +65,9 @@ object LocalScanner {
         val files: List<LocalFile>,
         val skipped: List<String>,
         val ignoredCount: Int = 0,
-        val ignoredList: List<String> = emptyList()
+        val ignoredList: List<String> = emptyList(),
+        /** Files and folders that exist here but were not read: mirror mode must not delete them (or anything below). */
+        val protected: Set<String> = emptySet()
     )
 
     private class Level(val dir: File, val prefix: String, val chain: List<IgnoreFile>)
@@ -89,6 +93,7 @@ object LocalScanner {
         val files = ArrayList<LocalFile>()
         val skipped = ArrayList<String>()
         val ignoredList = ArrayList<String>()
+        val protected = HashSet<String>()
         var ignoredCount = 0
         val stack = ArrayList<Level>()
         stack.add(Level(root, "", emptyList()))
@@ -99,7 +104,10 @@ object LocalScanner {
             val prefix = level.prefix
             val children = dir.listFiles()
             if (children == null) {
-                skipped.add("Cannot read folder: ${prefix.ifEmpty { dir.name }}")
+                // without the top folder there is nothing to compare with: an empty list would delete everything
+                if (prefix.isEmpty()) throw GhException("Cannot read the folder ${dir.path}")
+                skipped.add("Cannot read folder: $prefix")
+                protected.add(prefix.removeSuffix("/"))
                 continue
             }
             val own = matcher.load(dir, prefix)
@@ -108,6 +116,7 @@ object LocalScanner {
                 val rel = prefix + f.name
                 if (badName(f.name)) {
                     skipped.add("Unsupported name: $rel")
+                    protected.add(rel)
                     continue
                 }
                 val isDir = f.isDirectory
@@ -115,6 +124,7 @@ object LocalScanner {
                 val rule = matcher.decide(rel, isDir, chain)
                 if (rule != null && !rule.negate) {
                     ignoredCount++
+                    protected.add(rel)
                     if (ignoredList.size < MAX_IGNORED_LIST) {
                         ignoredList.add((if (isDir) "$rel/" else rel) + "    <- " + rule.raw.trim() + "  (" + rule.source + ")")
                     }
@@ -122,6 +132,7 @@ object LocalScanner {
                 }
                 if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
                     skipped.add("Shortcut (symlink): $rel")
+                    protected.add(rel)
                     continue
                 }
                 if (isDir) {
@@ -129,20 +140,40 @@ object LocalScanner {
                 } else if (f.isFile) {
                     val len = f.length()
                     when {
-                        len > MAX_FILE -> skipped.add("Over 100 MB: $rel")
-                        !f.canRead() -> skipped.add("Cannot read: $rel")
+                        len > MAX_FILE -> {
+                            skipped.add("Over 100 MB: $rel")
+                            protected.add(rel)
+                        }
+                        !f.canRead() -> {
+                            skipped.add("Cannot read: $rel")
+                            protected.add(rel)
+                        }
                         else -> {
                             files.add(LocalFile(rel, f, len))
                             if (files.size % 50 == 0) progress(files.size)
                         }
                     }
+                } else {
+                    skipped.add("Cannot read: $rel")
+                    protected.add(rel)
                 }
             }
         }
         files.sortBy { it.rel }
         skipped.sort()
         ignoredList.sort()
-        return Result(files, skipped, ignoredCount, ignoredList)
+        return Result(files, skipped, ignoredCount, ignoredList, protected)
+    }
+
+    /** Is [rel], or a folder above it, in [protected]? */
+    fun isProtected(rel: String, protected: Set<String>): Boolean {
+        var p = rel
+        while (true) {
+            if (p in protected) return true
+            val i = p.lastIndexOf('/')
+            if (i < 0) return false
+            p = p.substring(0, i)
+        }
     }
 
     fun gitBlobSha(bytes: ByteArray): String {
@@ -271,6 +302,7 @@ class Pusher(private val api: GitHubApi, private val isCancelled: () -> Boolean 
         val localPaths = HashSet<String>()
         var bytes = 0L
         var done = 0
+        val protected = HashSet(scan.protected)
         for (lf in scan.files) {
             check()
             done++
@@ -296,6 +328,7 @@ class Pusher(private val api: GitHubApi, private val isCancelled: () -> Boolean 
                     }
                     if (sha == null) {
                         skipped.add("Cannot read: ${lf.rel}")
+                        protected.add(lf.rel)
                         continue
                     }
                     localPaths.add(path)
@@ -306,9 +339,12 @@ class Pusher(private val api: GitHubApi, private val isCancelled: () -> Boolean 
         }
 
         val deleted = ArrayList<String>()
+        var kept = 0
         if (mode == PushMode.MIRROR) {
             for (p in remote.keys) {
-                if (p !in localPaths && (prefix.isEmpty() || p.startsWith(prefix))) deleted.add(p)
+                if (p !in localPaths && (prefix.isEmpty() || p.startsWith(prefix))) {
+                    if (LocalScanner.isProtected(p.substring(prefix.length), protected)) kept++ else deleted.add(p)
+                }
             }
             deleted.sort()
         }
@@ -325,7 +361,7 @@ class Pusher(private val api: GitHubApi, private val isCancelled: () -> Boolean 
         return PushPlan(
             repo, branch, subdir, mode, newBranch, empty, baseCommit, baseTree,
             added, changed, deleted, unchanged, skipped, scan.files.size, bytes, remote.size,
-            scan.ignoredCount, scan.ignoredList, sensitive, big, root.absolutePath
+            scan.ignoredCount, scan.ignoredList, sensitive, big, root.absolutePath, kept
         )
     }
 

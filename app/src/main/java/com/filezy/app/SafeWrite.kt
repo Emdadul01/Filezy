@@ -13,9 +13,10 @@ import java.nio.file.attribute.PosixFileAttributes
 /** Replaces a file's content so that a full disk or a crash never leaves a half written file behind. */
 object SafeWrite {
 
-    fun replace(file: File, write: (OutputStream) -> Unit) {
+    /** [sync] = force the data to disk before the swap (for documents; bulk copy and extract skip it). */
+    fun replace(file: File, sync: Boolean = true, write: (OutputStream) -> Unit) {
         val target = file.canonicalFile // write through symlinks, do not replace the link itself
-        if (target.exists() && !target.canWrite()) throw IOException("File is read-only")
+        if (target.exists() && !target.canWrite()) throw IOException("File is read-only (write permission denied)")
         val tmp = File(target.parentFile, ".fz-" + System.nanoTime() + ".tmp")
         val created = try {
             tmp.createNewFile()
@@ -30,7 +31,7 @@ object SafeWrite {
             FileOutputStream(tmp).use {
                 write(it)
                 it.flush()
-                it.fd.sync()
+                if (sync) it.fd.sync()
             }
             if (target.exists()) copyAttributes(target, tmp)
             try {

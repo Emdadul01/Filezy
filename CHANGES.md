@@ -1,4 +1,12 @@
 # Changes (v1.4)
+- Fix: "Replace" when pasting a file into its own folder with root no longer deletes it.
+- Fix: replacing files and folders keeps the old one until the new one is complete (paste, extract, folder compare).
+- Fix: GitHub mirror push no longer deletes repository files that are ignored or could not be read on the phone.
+- Fix: restoring app data checks the backup first and puts the old data back if unpacking fails.
+- Fix: Drive backup says when something could not be read, and then keeps all older backups.
+- Fix: compressing stops with an error when a folder cannot be read, so "delete sources" cannot remove unsaved files.
+- Fix: unsaved editor text is kept when the file was changed outside; you choose which version to use.
+- Fix: long root copies and moves are no longer reported as failed after 10 minutes.
 - New: tapping an APKS, XAPK or APKM file opens an install screen with the app icon and progress.
 - Fix: saving a file in the editor no longer leaves it half written when storage is full or the app stops.
 - Fix: the editor asks before overwriting a file that was changed outside it.

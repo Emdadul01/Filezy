@@ -28,8 +28,11 @@ object RootShell {
     private const val PROBE_SECONDS = 20L
     private const val RETRY_AFTER_NANOS = 30_000_000_000L
 
-    /** Long enough for big copies and package installs; only a hung `su` should ever hit it. */
+    /** Long enough for package installs and deletes; only a hung `su` should ever hit it. */
     const val LONG_SECONDS = 600L
+
+    /** Copy and move take as long as they take: cutting them off reports a failure while they may still be running. */
+    private const val NO_LIMIT = Long.MAX_VALUE
     const val QUICK_SECONDS = 20L
 
     @Synchronized
@@ -162,12 +165,54 @@ object RootShell {
     fun delete(path: String) = ok("rm -rf ${q(path)}")
     fun mkdir(path: String) = ok("mkdir -p ${q(path)}")
     fun touch(path: String) = ok("touch ${q(path)}")
-    fun move(src: String, dest: String) = ok("mv ${q(src)} ${q(dest)}")
-    fun copy(src: String, dest: String) = ok("cp -a ${q(src)} ${q(dest)}")
+    fun move(src: String, dest: String) = ok("mv ${q(src)} ${q(dest)}", NO_LIMIT)
+    fun copy(src: String, dest: String) = ok("cp -a ${q(src)} ${q(dest)}", NO_LIMIT)
+
+    /** True when both paths lead to the very same file or folder (also through links such as /data/data). */
+    fun sameFile(a: String, b: String) = ok("[ ${q(a)} -ef ${q(b)} ]", QUICK_SECONDS)
+
+    /** Copies / moves [src] over [target]. The old [target] is removed only after the new one is in place. */
+    fun replace(src: String, target: String, cut: Boolean) = ok(replaceScript(src, target, cut, System.nanoTime()), NO_LIMIT)
+
+    /**
+     * New content goes to a temporary name next to the target first, then the two are swapped by renaming.
+     * A move inside one file system is a rename; across file systems it is copy, swap, and only then delete the source.
+     */
+    fun replaceScript(src: String, target: String, cut: Boolean, id: Long): String {
+        val dir = target.substringBeforeLast('/').ifEmpty { "/" }
+        return """
+            s=${q(src)}
+            t=${q(target)}
+            d=${q(dir)}
+            n="${'$'}d/.fz-new-$id"
+            o="${'$'}d/.fz-old-$id"
+            cut=${if (cut) 1 else 0}
+            moved=0
+            [ -e "${'$'}s" ] || [ -L "${'$'}s" ] || exit 10
+            if [ "${'$'}s" -ef "${'$'}t" ]; then exit 11; fi
+            undo() { if [ ${'$'}moved = 1 ]; then mv "${'$'}n" "${'$'}s"; else rm -rf "${'$'}n"; fi; }
+            if [ ${'$'}cut = 1 ] && [ "${'$'}(stat -c %d "${'$'}s")" = "${'$'}(stat -c %d "${'$'}d")" ]; then
+              mv "${'$'}s" "${'$'}n" && moved=1
+            fi
+            if [ ${'$'}moved = 0 ]; then
+              if [ -e "${'$'}s" ] || [ -L "${'$'}s" ]; then rm -rf "${'$'}n"; fi
+              cp -a "${'$'}s" "${'$'}n" || { rm -rf "${'$'}n"; exit 12; }
+            fi
+            if [ -e "${'$'}t" ] || [ -L "${'$'}t" ]; then mv "${'$'}t" "${'$'}o" || { undo; exit 13; }; fi
+            if mv "${'$'}n" "${'$'}t"; then
+              rm -rf "${'$'}o"
+              if [ ${'$'}cut = 1 ] && [ ${'$'}moved = 0 ]; then rm -rf "${'$'}s" || exit 15; fi
+              exit 0
+            fi
+            if [ -e "${'$'}o" ] || [ -L "${'$'}o" ]; then mv "${'$'}o" "${'$'}t"; fi
+            undo
+            exit 14
+        """.trimIndent()
+    }
     fun isDir(path: String) = ok("[ -d ${q(path)} ]", QUICK_SECONDS)
 
     /** Copies the CONTENT of folder [src] into the existing folder [dest] (overwrites same names, keeps the rest). */
-    fun mergeCopy(src: String, dest: String) = ok("cp -a ${q(src)}/. ${q(dest)}/")
+    fun mergeCopy(src: String, dest: String) = ok("cp -a ${q(src)}/. ${q(dest)}/", NO_LIMIT)
     fun restorecon(path: String) = ok("restorecon -R ${q(path)}")
 
     private val lsRegex = Regex(

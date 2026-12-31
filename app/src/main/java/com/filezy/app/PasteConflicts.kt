@@ -61,7 +61,9 @@ object PasteConflicts {
                     val exists = if (viaRoot) RootShell.exists(target.path) else target.exists()
                     if (!exists) continue
                     // pasting a copy into its own folder: never replace the file with itself
-                    if (!viaRoot && sameFile(e.file, target)) continue
+                    val same = if (viaRoot) e.file.path == target.path || RootShell.sameFile(e.file.path, target.path)
+                        else sameFile(e.file, target)
+                    if (same) continue
                     // an item that is still inside an archive: its size / date / count come from the archive listing
                     val srcInfo = if (e.path.startsWith(ArcPaste.PREFIX)) {
                         Info(e.isDir, e.size, e.modified, e.count)

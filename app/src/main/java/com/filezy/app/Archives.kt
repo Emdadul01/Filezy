@@ -155,6 +155,11 @@ object Archives {
         return File(dest, clean)
     }
 
+    /** An existing file is replaced only once its new content is complete (failure, cancel, wrong password). */
+    private fun writeEntry(out: File, write: (OutputStream) -> Unit) {
+        if (out.isFile) SafeWrite.replace(out, sync = false, write = write) else FileOutputStream(out).use { write(it) }
+    }
+
     private fun decompress(type: ArchiveType, raw: InputStream): InputStream = when (type) {
         ArchiveType.TAR_GZ, ArchiveType.GZ -> GzipCompressorInputStream(raw)
         ArchiveType.TAR_BZ2, ArchiveType.BZ2 -> BZip2CompressorInputStream(raw)
@@ -429,6 +434,8 @@ object Archives {
         val zf = openZip(file)
         val encrypted = zf.isEncrypted
         if (encrypted && pw.isNullOrEmpty()) throw PasswordRequired()
+        // "cut" deletes the sources afterwards, so fail before adding anything if a folder cannot be listed
+        collect(sources)
         for (src in sources) {
             job.check()
             job.report(src.name, 0, 0)
@@ -497,7 +504,7 @@ object Archives {
             }
             out.parentFile?.mkdirs()
             zf.getInputStream(h).use { ins ->
-                FileOutputStream(out).use { os ->
+                writeEntry(out) { os ->
                     pump(ins, os, job) { n ->
                         done += n
                         job.report(h.fileName, done, total)
@@ -532,7 +539,7 @@ object Archives {
                         continue
                     }
                     out.parentFile?.mkdirs()
-                    FileOutputStream(out).use { os ->
+                    writeEntry(out) { os ->
                         while (true) {
                             job.check()
                             val n = sz.read(buf)
@@ -589,7 +596,7 @@ object Archives {
                     }
                     if (h.isEncrypted && pw.isNullOrEmpty()) throw PasswordRequired()
                     out.parentFile?.mkdirs()
-                    FileOutputStream(out).use { os -> ar.extractFile(h, os) }
+                    writeEntry(out) { os -> ar.extractFile(h, os) }
                     done += h.fullUnpackSize
                     job.report(name, done, total)
                 }
@@ -669,7 +676,7 @@ object Archives {
                     }
                     if (item.isEncrypted && pw.isNullOrEmpty()) throw PasswordRequired()
                     out.parentFile?.mkdirs()
-                    FileOutputStream(out).use { os ->
+                    writeEntry(out) { os ->
                         val sink = ISequentialOutStream { data ->
                             job.check()
                             os.write(data)
@@ -713,7 +720,7 @@ object Archives {
                     continue
                 }
                 out.parentFile?.mkdirs()
-                FileOutputStream(out).use { os ->
+                writeEntry(out) { os ->
                     pump(tis, os, job) { job.report(e.name, raw.count, len) }
                 }
             }
@@ -726,7 +733,7 @@ object Archives {
         val outName = folderNameFor(file.name).ifEmpty { file.name + ".out" }
         val out = safeChild(dest, outName) ?: throw IOException("Invalid name")
         decompress(type, raw).use { ins ->
-            FileOutputStream(out).use { os ->
+            writeEntry(out) { os ->
                 pump(ins, os, job) { job.report(outName, raw.count, len) }
             }
         }
@@ -739,7 +746,9 @@ object Archives {
         fun add(f: File, rel: String) {
             out.add(Src(f, rel))
             if (f.isDirectory && !FileOps.isLink(f)) {
-                f.listFiles()?.sortedBy { it.name }?.forEach { add(it, rel + "/" + it.name) }
+                // an unreadable folder must not look empty: "delete sources" would remove what was never archived
+                val kids = f.listFiles() ?: throw IOException("Cannot read folder: " + f.path)
+                kids.sortedBy { it.name }.forEach { add(it, rel + "/" + it.name) }
             }
         }
         roots.forEach { add(it, it.name) }

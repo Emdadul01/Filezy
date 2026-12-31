@@ -46,6 +46,7 @@ object ArcPaste {
         var failed = 0
         val direct = LinkedHashSet<String>()
         val renamed = ArrayList<FileEntry>()
+        val swapped = ArrayList<FileEntry>()
         val cached = ArrayList<Pair<File, File>>()
         for (e in items) {
             job.check()
@@ -58,9 +59,9 @@ object ArcPaste {
                     renamed.add(e)
                     continue
                 }
-                // a file where a folder is wanted (or the other way round): the old one has to go first
-                if (named.isDirectory != e.isDir && !FileOps.delete(named, job)) {
-                    failed++
+                // a file where a folder is wanted (or the other way round): unpack first, swap afterwards
+                if (named.isDirectory != e.isDir) {
+                    swapped.add(e)
                     continue
                 }
             }
@@ -87,19 +88,24 @@ object ArcPaste {
         }
 
         // items whose name is taken: unpacked next to the target (same storage), then renamed, no second copy
-        if (renamed.isNotEmpty()) {
+        val staged = renamed + swapped
+        if (staged.isNotEmpty()) {
             val tmp = File(dest, ".filezy-unpack-" + System.nanoTime())
             try {
                 tmp.mkdirs()
-                Archives.extract(clip.file, clip.type, clip.pw, tmp, job, renamed.map { innerOf(it) }.toSet(), clip.strip)
-                for (e in renamed) {
+                Archives.extract(clip.file, clip.type, clip.pw, tmp, job, staged.map { innerOf(it) }.toSet(), clip.strip)
+                for (e in staged) {
                     val made = File(tmp, e.name)
                     if (!made.exists()) {
                         failed++
                         continue
                     }
-                    val target = FileOps.uniqueTarget(dest, e.name) { it.exists() }
-                    if (!made.renameTo(target)) failed++
+                    val ok = if (e in swapped) {
+                        FileOps.swapIn(made, File(dest, e.name))
+                    } else {
+                        made.renameTo(FileOps.uniqueTarget(dest, e.name) { it.exists() })
+                    }
+                    if (!ok) failed++
                 }
             } finally {
                 tmp.deleteRecursively()

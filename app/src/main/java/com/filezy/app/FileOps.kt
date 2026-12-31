@@ -8,6 +8,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.Files
 
 object FileOps {
@@ -58,7 +59,9 @@ object FileOps {
         val st = lstat(src)
         if (st != null && OsConstants.S_ISDIR(st.st_mode)) {
             dst.mkdirs()
-            src.list()?.forEach { copy(File(src, it), File(dst, it), job, p) }
+            // never "succeed" with an empty copy: a move would delete the source afterwards
+            val kids = src.list() ?: throw IOException("Cannot read folder: " + src.path)
+            kids.forEach { copy(File(src, it), File(dst, it), job, p) }
             dst.setLastModified(src.lastModified())
             return
         }
@@ -71,7 +74,7 @@ object FileOps {
     private fun copyFile(src: File, dst: File, job: Job, p: Progress) {
         if (!src.exists()) throw FileNotFoundException(src.path)
         FileInputStream(src).use { ins ->
-            FileOutputStream(dst).use { os ->
+            val write = { os: FileOutputStream ->
                 val inCh = ins.channel
                 val outCh = os.channel
                 val size = inCh.size()
@@ -98,7 +101,26 @@ object FileOps {
                     }
                 }
             }
+            // an existing file is replaced only when the new content is complete
+            if (dst.isFile) SafeWrite.replace(dst, sync = false) { write(it as FileOutputStream) }
+            else FileOutputStream(dst).use { write(it) }
         }
+    }
+
+    /**
+     * Puts the finished [fresh] file or folder where [target] is. The old one is moved aside first, deleted only after
+     * the rename worked, and put back when it did not.
+     */
+    fun swapIn(fresh: File, target: File): Boolean {
+        if (!fresh.exists()) return false
+        val old = File(target.parentFile, ".fz-old-" + System.nanoTime())
+        if (target.exists() && !target.renameTo(old)) return false
+        if (!fresh.renameTo(target)) {
+            old.renameTo(target)
+            return false
+        }
+        if (old.exists()) delete(old, Job())
+        return true
     }
 
     /**

@@ -1026,6 +1026,7 @@ class GitHubPushActivity : AppCompatActivity(), GitHubPushRunner.Listener {
         if (p.ignoredCount > 0) sb.append(getString(R.string.gh_summary_ignored, p.ignoredCount)).append('\n')
         if (p.mode == PushMode.MIRROR) {
             sb.append("Deleted from the repository:  ").append(p.deleted.size).append('\n')
+            if (p.kept > 0) sb.append(getString(R.string.gh_summary_kept, p.kept)).append('\n')
         } else {
             sb.append("Deleted from the repository:  0  (Add and update never deletes)\n")
         }

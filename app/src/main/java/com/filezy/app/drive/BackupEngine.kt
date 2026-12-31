@@ -48,7 +48,7 @@ class BackupSettings(
     val allKeys: Set<String>      // keys of ALL chosen folders (a one-folder run must not touch the others' unfinished uploads)
 )
 
-class FolderResult(val dir: File, val status: Int, val bytes: Long, val message: String) {
+class FolderResult(val dir: File, val status: Int, val bytes: Long, val message: String, val skipped: Long = 0L) {
     companion object {
         const val OK = 0
         const val UNCHANGED = 1
@@ -74,8 +74,9 @@ object BackupEngine {
         "pdf", "docx", "xlsx", "pptx", "odt", "epub"
     )
 
-    class Fp(val files: Long, val bytes: Long, val newest: Long) {
-        val text: String get() = "$files-$bytes-$newest"
+    /** [skipped] = folders and files that cannot be read. It is part of [text], so a change of access is noticed. */
+    class Fp(val files: Long, val bytes: Long, val newest: Long, val skipped: Long = 0L) {
+        val text: String get() = "$files-$bytes-$newest" + (if (skipped > 0) "-s$skipped" else "")
     }
 
     fun sourceKey(dir: File): String {
@@ -91,12 +92,16 @@ object BackupEngine {
 
     // ------------------------------------------------------------------ walking a folder
 
-    private fun walk(root: File, skip: File?, ctl: Ctl, visit: (File, String, Boolean) -> Unit) {
+    private fun walk(root: File, skip: File?, ctl: Ctl, unreadable: () -> Unit, visit: (File, String, Boolean) -> Unit) {
         val stack = ArrayDeque<Pair<File, String>>()
         stack.add(Pair(root, ""))
         while (stack.isNotEmpty()) {
             val (dir, rel) = stack.removeLast()
-            val kids = dir.listFiles() ?: continue
+            val kids = dir.listFiles()
+            if (kids == null) {
+                unreadable()
+                continue
+            }
             for (f in kids) {
                 ctl.check()
                 if (skip != null && f.canonicalFile == skip.canonicalFile) continue
@@ -107,6 +112,8 @@ object BackupEngine {
                     stack.add(Pair(f, r))
                 } else if (f.isFile) {
                     visit(f, r, false)
+                } else if (!f.exists()) {
+                    unreadable() // cannot even be looked at
                 }
             }
         }
@@ -116,26 +123,30 @@ object BackupEngine {
         var files = 0L
         var bytes = 0L
         var newest = 0L
-        walk(dir, skip, ctl) { f, _, isDir ->
+        var skipped = 0L
+        walk(dir, skip, ctl, { skipped++ }) { f, _, isDir ->
             files++
             if (!isDir) {
                 bytes += f.length()
+                if (!f.canRead()) skipped++
             }
             val m = f.lastModified()
             if (m > newest) newest = m
             if (files % 500 == 0L) onCount(files)
         }
-        return Fp(files, bytes, newest)
+        return Fp(files, bytes, newest, skipped)
     }
 
     // ------------------------------------------------------------------ zip
 
-    private fun zipFolder(dir: File, out: File, skip: File?, total: Long, ctl: Ctl, progress: Progress) {
+    /** Returns how many folders and files could not be read and are therefore missing from the ZIP. */
+    private fun zipFolder(dir: File, out: File, skip: File?, total: Long, ctl: Ctl, progress: Progress): Long {
+        var skipped = 0L
         var done = 0L
         var lastReport = 0L
         val buf = ByteArray(256 * 1024)
         ZipOutputStream(BufferedOutputStream(FileOutputStream(out), 256 * 1024)).use { zos ->
-            walk(dir, skip, ctl) { f, rel, isDir ->
+            walk(dir, skip, ctl, { skipped++ }) { f, rel, isDir ->
                 val p = ZipParameters()
                 p.lastModifiedFileTime = f.lastModified()
                 if (isDir) {
@@ -147,6 +158,7 @@ object BackupEngine {
                     val ins = try {
                         FileInputStream(f)
                     } catch (e: IOException) {
+                        skipped++
                         null // unreadable file: left out, the backup goes on
                     }
                     if (ins != null) {
@@ -188,6 +200,7 @@ object BackupEngine {
                 }
             }
         }
+        return skipped
     }
 
     // ------------------------------------------------------------------ pending (unfinished) uploads
@@ -302,11 +315,14 @@ object BackupEngine {
         if (pending == null) {
             progress("Scanning  ${dir.name}", 0, -1)
             val fp = scan(dir, work, ctl) { n -> progress("Scanning  ${dir.name}  ($n)", 0, -1) }
-            if (fp.files == 0L) return FolderResult(dir, FolderResult.EMPTY, 0, "Folder is empty")
+            if (fp.files == 0L) {
+                return if (fp.skipped > 0) FolderResult(dir, FolderResult.FAILED, 0, "The folder cannot be read")
+                else FolderResult(dir, FolderResult.EMPTY, 0, "Folder is empty")
+            }
             if (st.skipUnchanged) {
                 val last = remote.filter { it.sourceKey == key }.maxByOrNull { it.createdMs }
                 if (last != null && last.fingerprint == fp.text) {
-                    return FolderResult(dir, FolderResult.UNCHANGED, 0, "No changes since " + last.name)
+                    return FolderResult(dir, FolderResult.UNCHANGED, 0, "No changes since " + last.name, fp.skipped)
                 }
             }
             if (work.usableSpace < 64L * 1024 * 1024) {
@@ -316,8 +332,9 @@ object BackupEngine {
             val zip = File(work, "$key.zip")
             part.delete()
             zip.delete()
+            var skipped = 0L
             try {
-                zipFolder(dir, part, work, fp.bytes, ctl, progress)
+                skipped = zipFolder(dir, part, work, fp.bytes, ctl, progress)
                 if (!part.renameTo(zip)) throw IOException("Could not finish the temporary backup file")
             } catch (e: Throwable) {
                 part.delete()
@@ -329,7 +346,12 @@ object BackupEngine {
                 key, zip.absolutePath, "", zip.length(),
                 safeName(dir.name) + "_" + stamp + ".zip",
                 dir.absolutePath,
-                mapOf("filezy" to "1", "src" to key, "fp" to fp.text, "files" to fp.files.toString(), "bytes" to fp.bytes.toString())
+                mapOf(
+                    "filezy" to "1", "src" to key,
+                    // a file that failed only while packing must not count as "unchanged" next time
+                    "fp" to if (skipped > fp.skipped) fp.text + "-partial" else fp.text,
+                    "files" to fp.files.toString(), "bytes" to fp.bytes.toString(), "skipped" to skipped.toString()
+                )
             )
             savePending(ctx, pending)
         }
@@ -369,8 +391,9 @@ object BackupEngine {
             )
         )
 
-        // keep only the newest N backups of this folder
-        if (st.keep > 0) {
+        // keep only the newest N backups of this folder; an incomplete one never pushes older ones out
+        val missing = (pend.props["skipped"] ?: "0").toLongOrNull() ?: 0L
+        if (st.keep > 0 && missing == 0L) {
             progress("Removing old backups", 0, -1)
             val mine = remote.filter { it.sourceKey == key }.sortedByDescending { it.createdMs }
             for (old in mine.filter { it.id != fileId }.drop(st.keep - 1)) {
@@ -382,7 +405,7 @@ object BackupEngine {
                 }
             }
         }
-        return FolderResult(dir, FolderResult.OK, total, pend.name)
+        return FolderResult(dir, FolderResult.OK, total, pend.name, missing)
     }
 
     // ------------------------------------------------------------------ restore

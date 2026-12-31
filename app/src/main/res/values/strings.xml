@@ -439,7 +439,7 @@
     <string name="gh_mode_add">Add and update only (safe)</string>
     <string name="gh_mode_add_desc">New files are added, files with the same name are replaced. Nothing is deleted from the repository, even if it is not in your folder.</string>
     <string name="gh_mode_mirror">Replace everything (mirror)</string>
-    <string name="gh_mode_mirror_desc">The repository becomes exactly like your folder. Files that are in the repository but not in your folder are DELETED. Files you left out with the ignore rules are removed from the repository too. Old versions stay in the commit history.</string>
+    <string name="gh_mode_mirror_desc">The repository becomes exactly like your folder. Files that are in the repository but not in your folder are DELETED. Files that are on the phone but ignored, over 100 MB, shortcuts or unreadable are left in the repository as they are. Old versions stay in the commit history.</string>
     <string name="gh_commit_hint">Commit message</string>
     <string name="gh_default_message">Update from Filezy</string>
     <string name="gh_check">Check changes</string>
@@ -628,6 +628,14 @@
     <string name="drv_sum_done">%1$d backed up (%2$s)</string>
     <string name="drv_sum_same">%d unchanged, skipped</string>
     <string name="drv_sum_empty">%d empty, skipped</string>
+    <string name="gh_summary_kept">Kept in the repository (ignored or not read here):  %d</string>
+    <string name="drv_sum_skipped">%1$s: %2$d item(s) could not be read and are NOT in the backup. Older backups were kept.</string>
+    <string name="drv_sum_still_skipped">%1$s: %2$d item(s) still cannot be read and are not in the last backup.</string>
+    <string name="drv_notif_partial">Backup finished, some items missing</string>
+    <string name="editor_draft_title">Unsaved changes</string>
+    <string name="editor_draft_message">This file was changed outside the editor after you made changes that were not saved. Which version do you want? Saving your version later replaces the newer file. Using the file on disk deletes your unsaved text.</string>
+    <string name="editor_draft_mine">My unsaved version</string>
+    <string name="editor_draft_disk">File on disk</string>
     <string name="drv_sum_nothing">Nothing to back up</string>
     <string name="drv_restored">Restored %1$d files (%2$s) to %3$s</string>
     <string name="drv_restored_skipped">%d existing files kept</string>

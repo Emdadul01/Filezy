@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.FileInputStream
+import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -570,6 +571,23 @@ object AppDataBackup {
         val notes = ArrayList<String>()
         try {
             ZipFile(bundle).use { z ->
+                // ---- read the whole backup first: nothing on the phone changes if any part is damaged
+                for (p in TAR_PARTS) {
+                    if (p !in want) continue
+                    val entry = meta.tars[p] ?: continue
+                    progress(ctx.getString(R.string.apk_step_verify_part, ctx.getString(labelRes(p))))
+                    val e = z.getEntry(entry) ?: return Result(ctx.getString(R.string.apk_backup_damaged))
+                    if (!intact(z, e)) return Result(ctx.getString(R.string.apk_backup_damaged))
+                    val (c, _) = RootShell.streamIn("tar -tf - >/dev/null") { os -> z.getInputStream(e).use { it.copyTo(os) } }
+                    if (c != 0) return Result(ctx.getString(R.string.apk_backup_damaged))
+                }
+                if (P_APK in want) {
+                    for (n in meta.apks) {
+                        val e = z.getEntry(n)
+                        if (e == null || !intact(z, e)) return Result(ctx.getString(R.string.apk_backup_damaged))
+                    }
+                }
+
                 // ---- install the app
                 fun installedInfo() = try {
                     pm.getPackageInfo(meta.pkg, 0)
@@ -646,7 +664,64 @@ object AppDataBackup {
         }
     }
 
-    /** Wipes the app's folder, unpacks the tar into it, fixes owner and SELinux context. Returns an error or null. */
+    /** Reads a whole entry and compares size and CRC (java.util.zip does not check them by itself). */
+    fun intact(z: ZipFile, e: ZipEntry): Boolean = try {
+        val crc = CRC32()
+        val buf = ByteArray(256 * 1024)
+        var total = 0L
+        z.getInputStream(e).use { ins ->
+            while (true) {
+                val n = ins.read(buf)
+                if (n < 0) break
+                crc.update(buf, 0, n)
+                total += n
+            }
+        }
+        (e.size < 0 || total == e.size) && (e.crc < 0 || crc.value == e.crc)
+    } catch (ex: Exception) {
+        false
+    }
+
+    private const val EACH = "for f in ./* ./.[!.]* ./..?*; do\n  [ -e \"\$f\" ] || [ -L \"\$f\" ] || continue"
+
+    /** Moves everything in [dest] into its sub folder [aside] ("lib" of the app data folder stays). */
+    fun moveAsideScript(dest: String, aside: String, keepLib: Boolean): String = listOf(
+        "mkdir -p ${q(dest)}",
+        "cd ${q(dest)} || exit 11",
+        "mkdir ${q(aside)} || exit 12",
+        EACH,
+        "  [ \"\$f\" = ${q("./$aside")} ] && continue",
+        if (keepLib) "  [ \"\$f\" = \"./lib\" ] && continue" else "",
+        "  mv \"\$f\" ${q("$aside/")} || exit 13",
+        "done",
+        "exit 0"
+    ).filter { it.isNotEmpty() }.joinToString("\n")
+
+    /** Removes what a failed extraction left behind (not [aside], not "lib"). */
+    fun clearNewScript(dest: String, aside: String, keepLib: Boolean): String = listOf(
+        "cd ${q(dest)} || exit 11",
+        "[ -d ${q(aside)} ] || exit 12",
+        EACH,
+        "  [ \"\$f\" = ${q("./$aside")} ] && continue",
+        if (keepLib) "  [ \"\$f\" = \"./lib\" ] && continue" else "",
+        "  rm -rf \"\$f\" || exit 13",
+        "done",
+        "exit 0"
+    ).filter { it.isNotEmpty() }.joinToString("\n")
+
+    /** Puts the old content back and removes the then empty [aside]. */
+    fun moveBackScript(dest: String, aside: String): String = listOf(
+        "cd ${q("$dest/$aside")} || exit 0",
+        EACH,
+        "  mv \"\$f\" ${q("$dest/")} || exit 13",
+        "done",
+        "cd ${q(dest)} && rmdir ${q(aside)}"
+    ).joinToString("\n")
+
+    /**
+     * Sets the app's folder content aside, unpacks the tar, and deletes the old content only when that worked (else it
+     * is put back). Then fixes owner and SELinux context. Returns an error or null.
+     */
     private fun restoreFolder(ctx: Context, z: ZipFile, e: ZipEntry, part: String, pkg: String, uid: Int): String? {
         val dest = dirOf(ctx, part, pkg)
         val base = File(dest).parent ?: baseOf(part)
@@ -661,24 +736,27 @@ object AppDataBackup {
             context = ctxOf(base).replace("system_data_file", "app_data_file")
         }
 
-        val keepLib = if (isUser) "  [ \"\$f\" = \"./lib\" ] && continue" else ""
-        val clean = listOf(
-            "mkdir -p ${q(dest)}",
-            "cd ${q(dest)} || exit 11",
-            "for f in ./* ./.[!.]* ./..?*; do",
-            "  [ -e \"\$f\" ] || [ -L \"\$f\" ] || continue",
-            keepLib,
-            "  rm -rf \"\$f\"",
-            "done",
-            "exit 0"
-        ).filter { it.isNotEmpty() }.joinToString("\n")
-        val (c1, _) = RootShell.run(clean)
-        if (c1 != 0) return ctx.getString(R.string.apk_restore_step_failed, "open " + dest)
-
-        val (c2, o2) = RootShell.streamIn("tar -xpf - -C ${q(base)}") { os -> z.getInputStream(e).use { it.copyTo(os) } }
-        if (c2 != 0 && !(c2 in 1..2 && onlyWarnings(o2))) {
-            return ctx.getString(R.string.apk_restore_step_failed, "extract: " + o2.trim().take(200))
+        val aside = ".filezy-old-" + System.nanoTime()
+        val (c1, _) = RootShell.run(moveAsideScript(dest, aside, isUser))
+        if (c1 != 0) {
+            // nothing was deleted yet: only move back what was already moved
+            RootShell.run(moveBackScript(dest, aside))
+            return ctx.getString(R.string.apk_restore_step_failed, "open " + dest)
         }
+
+        var extracted = false
+        var why = ""
+        try {
+            val (c2, o2) = RootShell.streamIn("tar -xpf - -C ${q(base)}") { os -> z.getInputStream(e).use { it.copyTo(os) } }
+            extracted = c2 == 0 || (c2 in 1..2 && onlyWarnings(o2))
+            why = o2.trim().take(200)
+        } finally {
+            if (!extracted && RootShell.run(clearNewScript(dest, aside, isUser)).first == 0) {
+                RootShell.run(moveBackScript(dest, aside))
+            }
+        }
+        if (!extracted) return ctx.getString(R.string.apk_restore_step_failed, "extract: $why")
+        RootShell.delete("$dest/$aside")
 
         val (c3, o3) = RootShell.run("chown -hR $uid:$gid ${q("$dest/")}")
         if (c3 != 0) return ctx.getString(R.string.apk_restore_step_failed, "owner: " + o3.trim().take(200))
