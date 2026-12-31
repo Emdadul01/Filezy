@@ -35,7 +35,7 @@ jobs:
         with:
           keystore-base64: ${{ secrets.KEYSTORE_B64 }}
           keystore-password: ${{ secrets.KEYSTORE_PASSWORD }}
-          require-key: ${{ github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master') }}
+          require-key: ${{ github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'master') }}
 
       # 1.1-dev1, 1.1-dev2, ... (starts again at dev1 for a new version)
       - name: CI version name
@@ -58,9 +58,11 @@ jobs:
           tag: ci
           retention-days: 7
 
-      # A failure here never fails the build: the APK is still in Artifacts.
+      # A failure here never fails the build: the APK is still in Artifacts (the next step shows a warning).
+      # Runs for a push and for a manual "Run workflow" on main/master.
       - name: Publish to the CI pre-release
-        if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')
+        id: publish
+        if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'master')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,3 +119,7 @@ jobs:
             fi
           done
           gh release edit "$tag" --notes-file notes.md --prerelease
+
+      - name: Warn when the pre-release was not published
+        if: steps.publish.outcome == 'failure'
+        run: echo "::warning::The CI pre-release was not published. Open the 'Publish to the CI pre-release' step to see the error."
