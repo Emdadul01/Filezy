@@ -113,25 +113,50 @@ jobs:
           tag="v${FILEZY_VERSION_NAME}"
           repo="$GITHUB_REPOSITORY"
 
-          exists=false
-          gh release view "$tag" >/dev/null 2>&1 && exists=true
-          gh api "repos/$repo/git/ref/tags/$tag" >/dev/null 2>&1 && exists=true
+          # remove every release with this tag (also half-made drafts) and then the tag
+          remove_release() {
+            for id in $(gh api "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id"); do
+              gh api -X DELETE "repos/$repo/releases/$id" >/dev/null 2>&1 || true
+            done
+            gh api -X DELETE "repos/$repo/git/refs/tags/$tag" >/dev/null 2>&1 || true
+          }
 
-          if [ "$exists" = true ]; then
+          # a leftover draft does not count as "already released"
+          published="$(gh api "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and .draft == false) | .id")"
+          tagged=false
+          gh api "repos/$repo/git/ref/tags/$tag" >/dev/null 2>&1 && tagged=true
+
+          if [ -n "$published" ] || [ "$tagged" = true ]; then
             if [ "$REPLACE" != "true" ]; then
               echo "::error::$tag already exists. Bump the version in CHANGES.md, or run again with 'replace_existing' ticked."
               exit 1
             fi
             echo "Replacing existing $tag"
-            gh release delete "$tag" --yes >/dev/null 2>&1 || true
-            gh api -X DELETE "repos/$repo/git/refs/tags/$tag" >/dev/null 2>&1 || true
           fi
+          remove_release
 
-          gh release create "$tag" dist/* \
-            --target "$GITHUB_SHA" \
-            --title "Filezy v${FILEZY_VERSION_NAME}" \
-            --notes-file notes.md \
-            --latest
+          # GitHub sometimes answers HTTP 500 for a moment, so try up to 5 times
+          files="$(ls dist | wc -l)"
+          ok=false
+          for try in 1 2 3 4 5; do
+            if gh release create "$tag" dist/* \
+                 --target "$GITHUB_SHA" \
+                 --title "Filezy v${FILEZY_VERSION_NAME}" \
+                 --notes-file notes.md \
+                 --latest; then
+              ok=true; break
+            fi
+            echo "::warning::Publishing failed (try $try of 5)"
+            sleep $(( try * 20 ))
+            # sometimes the release is published even though GitHub answered with an error
+            done_files="$(gh api "repos/$repo/releases/tags/$tag" --jq '[.assets[] | select(.state == "uploaded")] | length' 2>/dev/null || true)"
+            if [ "$done_files" = "$files" ]; then ok=true; break; fi
+            if [ "$try" -lt 5 ]; then remove_release; fi
+          done
+          if [ "$ok" != true ]; then
+            echo "::error::GitHub did not accept the release after 5 tries. Check githubstatus.com and run again."
+            exit 1
+          fi
 
           echo "### Released Filezy v${FILEZY_VERSION_NAME}" >> "$GITHUB_STEP_SUMMARY"
           echo "$(gh release view "$tag" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
