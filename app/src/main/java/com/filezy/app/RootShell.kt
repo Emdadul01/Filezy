@@ -44,7 +44,7 @@ object RootShell {
                 lastError = "su did not answer"
                 break // nobody answered the prompt: do not ask two more times
             }
-            if (!out.contains("uid=0")) lastError = out.trim().take(120).ifEmpty { "su failed (code $code)" }
+            if (!out.contains("uid=0")) lastError = out.trim().take(200).ifEmpty { "su failed (code $code)" }
             if (!out.contains("uid=0")) continue
             if (firstRoot == null) firstRoot = v
             val n = out.lineSequence().map { it.trim().toIntOrNull() }.filterNotNull().lastOrNull() ?: 0
@@ -81,7 +81,8 @@ object RootShell {
             TIMED_OUT to ""
         }
     } catch (e: Exception) {
-        -1 to ""
+        // the reason (for example "su" not found) is shown on the screen
+        -1 to (e.javaClass.simpleName + ": " + e.message)
     }
 
     fun run(cmd: String, seconds: Long = LONG_SECONDS): Pair<Int, String> = try {
@@ -199,7 +200,7 @@ object RootShell {
             )
         }
         if (res.isEmpty() && code != 0) {
-            if (lastError.isEmpty()) lastError = out.trim().take(120).ifEmpty { "ls failed (code $code)" }
+            if (lastError.isEmpty()) lastError = out.trim().take(200).ifEmpty { "ls failed (code $code)" }
             return null
         }
         lastError = ""
