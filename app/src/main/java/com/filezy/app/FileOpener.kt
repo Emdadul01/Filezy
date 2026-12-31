@@ -37,6 +37,10 @@ object FileOpener {
             }
             return
         }
+        if (ApkInstaller.isBundle(e.name) && f.canRead()) {
+            BundleInstallUi.show(a, f)
+            return
+        }
         if (e.ext == "nbt" || e.ext == "mcstructure") {
             a.startActivity(Intent(a, NbtEditorActivity::class.java).putExtra(NbtEditorActivity.EXTRA_PATH, e.path))
             return

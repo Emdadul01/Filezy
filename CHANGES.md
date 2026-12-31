@@ -1,10 +1,12 @@
 # Changes (v1.4)
+- New: tapping an APKS, XAPK or APKM file opens an install screen with the app icon and progress.
 - Fix: saving a file in the editor no longer leaves it half written when storage is full or the app stops.
 - Fix: the editor asks before overwriting a file that was changed outside it.
 - Fix: duplicate delete checks again that a kept copy is still there and unchanged.
 - Fix: editors no longer freeze while waiting for root, and temporary root copies are cleaned up.
 - Fix: automation rules skip files with an unknown date and protect the top folder of SD cards and USB drives.
 - Fix: junk cleaner shows scan errors and keeps its state when the screen rotates.
+- Fix: a root folder that cannot be read now shows the reason, and root is asked again when you open it.
 - Fix: possible crashes on the Drive backup screen, APK bundle install and renaming to very long names.
 
 # Changes (v1.3)

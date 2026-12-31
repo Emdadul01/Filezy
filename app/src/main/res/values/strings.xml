@@ -1072,4 +1072,7 @@
     <string name="apk_err_none">No APK files inside</string>
     <string name="apk_err_install">Install error</string>
     <string name="invalid_name">Invalid name (empty, too long, or not allowed)</string>
+    <string name="install_copying">Copying %d%%</string>
+    <string name="install_hide">Hide</string>
+    <string name="cannot_read_root">Cannot read this folder\nRoot: %s</string>
 </resources>

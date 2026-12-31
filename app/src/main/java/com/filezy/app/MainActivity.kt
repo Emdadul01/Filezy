@@ -1163,6 +1163,10 @@ class MainActivity : AppCompatActivity() {
     private fun applyFilter(pg: Page = page) {
         if (pg === page) actionMode?.finish()
         pg.emptyText.setText(if (pg.unreadable) R.string.cannot_read else R.string.empty_folder)
+        // say why root could not read it
+        if (pg.unreadable && pg.viaRoot && RootShell.lastError.isNotEmpty()) {
+            pg.emptyText.text = getString(R.string.cannot_read_root, RootShell.lastError)
+        }
         val res = pg.results
         if (res != null) {
             val up = upEntry(pg)
@@ -1334,8 +1338,13 @@ class MainActivity : AppCompatActivity() {
             open(e.file)
             return
         }
+        // app bundles are zip files, but a tap on one means install; contents stay one button away
+        if (ApkInstaller.isBundle(e.name) && prefs.fileAction != 1 && e.file.canRead()) {
+            BundleInstallUi.show(this, e.file) { viewContents(e.file, ArchiveType.ZIP, null) }
+            return
+        }
         val type = Archives.detect(e)
-        if (type != null && e.ext != "apk") {
+        if (type != null && e.ext != "apk" && !(ApkInstaller.isBundle(e.name) && prefs.fileAction == 1)) {
             val arc = e.file
             val parent = arc.parentFile ?: currentDir
             val folderName = Archives.folderNameFor(e.name)
@@ -2631,23 +2640,7 @@ class MainActivity : AppCompatActivity() {
         extractFlow(f, type, FileOps.uniqueTarget(parent, folderName) { it.exists() }, null, true)
     }
 
-    private fun installBundle(f: File) {
-        if (!packageManager.canRequestPackageInstalls()) {
-            toast(R.string.install_allow)
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            return
-        }
-        toast(R.string.installing)
-        val app = applicationContext
-        thread {
-            val err = ApkInstaller.installBundle(app, f)
-            runOnUiThread {
-                if (err != null) {
-                    Toast.makeText(this, getString(R.string.install_failed, err), Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
+    private fun installBundle(f: File) = BundleInstallUi.show(this, f)
     private fun viewContents(arc: File, type: ArchiveType, pw: String?) {
         runJob(R.string.reading_archive, { _ -> Archives.list(arc, type, pw) }) { r ->
             r.onSuccess { items ->

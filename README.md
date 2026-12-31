@@ -22,6 +22,6 @@ GitHub Actions builds the app. Signing needs the secrets `KEYSTORE_B64` and `KEY
 
 ## Privacy and licenses
 [Privacy policy](PRIVACY.md) · [License (MIT)](LICENSE) · [Third-party licenses](THIRD_PARTY_LICENSES.md)
- 
+
 ## Bugs
 Open an [issue](https://github.com/Emdadul01/Filezy/issues) and paste the crash report if you have one.

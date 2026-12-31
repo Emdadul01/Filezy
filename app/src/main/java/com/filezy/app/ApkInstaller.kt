@@ -13,13 +13,18 @@ import java.util.zip.ZipFile
 object ApkInstaller {
     const val ACTION = "com.filezy.app.INSTALL_RESULT"
 
+    /** Who wants to hear about a session. Returns false when it can no longer show the result. */
+    val listeners = java.util.concurrent.ConcurrentHashMap<Int, (Boolean, String, String) -> Boolean>()
+
     fun isBundle(name: String): Boolean {
         val n = name.lowercase()
         return n.endsWith(".xapk") || n.endsWith(".apks") || n.endsWith(".apkm")
     }
 
     /** Installs a bundle (XAPK / APKS / APKM) with a package installer session. Returns an error text or null. */
-    fun installBundle(ctx: Context, bundle: File): String? {
+    fun installBundle(
+        ctx: Context, bundle: File, job: Job, onCommit: () -> Unit, onResult: (Boolean, String, String) -> Boolean
+    ): String? {
         if (!ctx.packageManager.canRequestPackageInstalls()) return ctx.getString(R.string.install_allow)
         val zf = try {
             ZipFile(bundle)
@@ -34,12 +39,22 @@ object ApkInstaller {
             val id = installer.createSession(params)
             val session = installer.openSession(id)
             try {
+                val total = entries.sumOf { it.size.coerceAtLeast(0L) }
+                var done = 0L
                 for ((i, e) in entries.withIndex()) {
                     // two folders may hold an APK with the same name
                     val name = "${i}_" + e.name.substringAfterLast('/')
                     zf.getInputStream(e).use { ins ->
                         session.openWrite(name, 0, e.size).use { out ->
-                            ins.copyTo(out)
+                            val buf = ByteArray(1 shl 16)
+                            while (true) {
+                                job.check()
+                                val n = ins.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                done += n
+                                job.report(name, done, total)
+                            }
                             session.fsync(out)
                         }
                     }
@@ -48,8 +63,12 @@ object ApkInstaller {
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 val pi = PendingIntent.getBroadcast(ctx, id, intent, flags)
+                job.check()
+                listeners[id] = onResult
+                onCommit()
                 session.commit(pi.intentSender)
             } catch (e: Exception) {
+                listeners.remove(id)
                 session.abandon()
                 return e.message ?: ctx.getString(R.string.apk_err_install)
             } finally {
@@ -79,11 +98,15 @@ class InstallResultReceiver : BroadcastReceiver() {
                     context.startActivity(confirm)
                 }
             }
-            PackageInstaller.STATUS_SUCCESS ->
-                Toast.makeText(context, R.string.install_ok, Toast.LENGTH_LONG).show()
             else -> {
+                val ok = status == PackageInstaller.STATUS_SUCCESS
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
-                Toast.makeText(context, context.getString(R.string.install_failed, msg), Toast.LENGTH_LONG).show()
+                val pkg = intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME) ?: ""
+                val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+                if (ApkInstaller.listeners.remove(id)?.invoke(ok, msg, pkg) != true) {
+                    val text = if (ok) context.getString(R.string.install_ok) else context.getString(R.string.install_failed, msg)
+                    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

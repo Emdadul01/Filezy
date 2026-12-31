@@ -19,6 +19,11 @@ object RootShell {
      * (global namespace, supported by Magisk and KernelSU) and keep the first form that gives root and shows other apps' folders.
      */
     private var deniedAt = 0L
+
+    /** Why the last root request failed, for the screen. */
+    @Volatile
+    var lastError = ""
+        private set
     private const val TIMED_OUT = -2
     private const val PROBE_SECONDS = 20L
     private const val RETRY_AFTER_NANOS = 30_000_000_000L
@@ -35,7 +40,11 @@ object RootShell {
         var firstRoot: List<String>? = null
         for (v in variants) {
             val (code, out) = exec(v + "id; ls /data/user/0 2>/dev/null | wc -l", PROBE_SECONDS)
-            if (code == TIMED_OUT) break // nobody answered the prompt: do not ask two more times
+            if (code == TIMED_OUT) {
+                lastError = "su did not answer"
+                break // nobody answered the prompt: do not ask two more times
+            }
+            if (!out.contains("uid=0")) lastError = out.trim().take(120).ifEmpty { "su failed (code $code)" }
             if (!out.contains("uid=0")) continue
             if (firstRoot == null) firstRoot = v
             val n = out.lineSequence().map { it.trim().toIntOrNull() }.filterNotNull().lastOrNull() ?: 0
@@ -167,7 +176,12 @@ object RootShell {
 
     fun list(dir: String): List<FileEntry>? {
         val base = if (dir.endsWith("/")) dir else "$dir/"
-        val (code, out) = run("ls -lAL ${q(base)}")
+        // opening a folder is something the person did: ask su again even right after a refusal
+        synchronized(this) { deniedAt = 0L }
+        lastError = ""
+        val cmd = "ls -lAL ${q(base)}"
+        // as before v1.4: when the check could not confirm root, still try a plain `su -c`
+        val (code, out) = if (suPrefix() != null) run(cmd) else exec(listOf("su", "-c", cmd), QUICK_SECONDS)
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val res = ArrayList<FileEntry>()
         for (line in out.lineSequence()) {
@@ -184,7 +198,11 @@ object RootShell {
                 )
             )
         }
-        if (res.isEmpty() && code != 0) return null
+        if (res.isEmpty() && code != 0) {
+            if (lastError.isEmpty()) lastError = out.trim().take(120).ifEmpty { "ls failed (code $code)" }
+            return null
+        }
+        lastError = ""
         return res
     }
 }

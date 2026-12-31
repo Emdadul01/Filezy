@@ -61,6 +61,14 @@ object FileIcons {
         when {
             cat == FileTypes.IMAGE && prefs.thumbImages -> glideThumb(icon, file, base, square)
             cat == FileTypes.VIDEO && prefs.thumbVideos -> glideThumb(icon, file, base, square)
+            ApkInstaller.isBundle(e.name) && prefs.apkIcons -> {
+                val key = "bundle:" + e.path + ":" + e.modified
+                asyncBitmap(icon, e.path, key, false, {
+                    BundleInfo.read(icon.context.applicationContext, file)?.also { i ->
+                        if (i.version.isNotEmpty()) IconLoader.putExtra(key, i.version)
+                    }?.icon
+                }, onExtra)
+            }
             cat == FileTypes.APK && prefs.apkIcons -> {
                 val key = "apk:" + e.path + ":" + e.modified
                 asyncBitmap(icon, e.path, key, false, { apkIcon(icon.context, e.path, key) }, onExtra)
