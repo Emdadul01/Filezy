@@ -558,6 +558,10 @@ class MainActivity : AppCompatActivity() {
         taskTitle.text = t.title + (if (t.job.paused) " (" + getString(R.string.paused) + ")" else "") +
             (if (queued > 0) "   +$queued" else "")
         taskText.text = t.text
+        findViewById<TextView>(R.id.taskStats).apply {
+            text = t.stats
+            visibility = if (t.stats.isEmpty()) View.GONE else View.VISIBLE
+        }
         if (t.percent >= 0) {
             taskProgress.isIndeterminate = false
             taskProgress.progress = t.percent

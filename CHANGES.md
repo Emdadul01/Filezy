@@ -1,3 +1,8 @@
+# Changes (v1.5)
+- Fix: forward, backward and the seek bar in the video / audio player now go to the exact position.
+- Fix: the player continues from the same place after you leave the app and come back.
+- New: copy and move show percent, size done, speed and time left.
+
 # Changes (v1.4)
 - Fix: renaming opens the keyboard with the name selected (without the extension).
 - Fix: changing only upper or lower case in a name works, and OK without a change no longer says "already exists".

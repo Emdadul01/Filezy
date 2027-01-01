@@ -2,6 +2,7 @@ package com.filezy.app
 
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -31,6 +32,44 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var audioTitle: TextView
     private lateinit var audioSub: TextView
 
+    private var mp: MediaPlayer? = null
+    private var wanted = -1 // newest seek position asked for, -1 = no seek running
+    private var inFlight = -1
+    private var resumeAt = 0
+    private var playWhenReady = true
+
+    /** VideoView alone jumps back to the last key frame on every seek, so seeking is done here. */
+    private val control = object : MediaController.MediaPlayerControl {
+        override fun start() = video.start()
+        override fun pause() = video.pause()
+        override fun getDuration() = video.duration
+        override fun getCurrentPosition() = if (wanted >= 0) wanted else video.currentPosition
+        override fun seekTo(pos: Int) = seek(pos)
+        override fun isPlaying() = video.isPlaying
+        override fun getBufferPercentage() = video.bufferPercentage
+        override fun canPause() = true
+        override fun canSeekBackward() = true
+        override fun canSeekForward() = true
+        override fun getAudioSessionId() = video.audioSessionId
+    }
+
+    private fun seek(pos: Int) {
+        if (mp == null) return
+        val d = video.duration
+        val busy = wanted >= 0
+        wanted = if (d > 0) pos.coerceIn(0, d) else maxOf(0, pos)
+        if (!busy) runSeek()
+    }
+
+    private fun runSeek() {
+        inFlight = wanted
+        try {
+            mp?.seekTo(inFlight.toLong(), MediaPlayer.SEEK_CLOSEST)
+        } catch (e: IllegalStateException) {
+            wanted = -1
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -49,7 +88,10 @@ class PlayerActivity : AppCompatActivity() {
 
         controller = MediaController(this)
         controller.setAnchorView(findViewById(R.id.playerFrame))
-        video.setMediaController(controller)
+        controller.setMediaPlayer(control)
+        findViewById<View>(R.id.playerFrame).setOnClickListener {
+            if (controller.isShowing) controller.hide() else controller.show(3000)
+        }
         controller.setPrevNextListeners({ next() }, { prev() })
         video.setOnCompletionListener { if (index < paths.size - 1) next() }
         video.setOnErrorListener { _, _, _ ->
@@ -74,11 +116,25 @@ class PlayerActivity : AppCompatActivity() {
         val audio = FileTypes.of(f.toEntry()) == FileTypes.AUDIO
         audioPanel.visibility = if (audio) View.VISIBLE else View.GONE
         if (audio) showAudioInfo(f)
-        video.setVideoPath(f.absolutePath)
+        mp = null
+        wanted = -1
+        resumeAt = 0
+        playWhenReady = true
         video.setOnPreparedListener {
-            it.start()
+            mp = it
+            wanted = -1
+            it.setOnSeekCompleteListener { _ ->
+                if (wanted >= 0 && wanted != inFlight) runSeek()
+                else { wanted = -1 }
+                Unit
+            }
+            if (resumeAt > 0) seek(resumeAt)
+            resumeAt = 0
+            if (playWhenReady) video.start()
+            controller.isEnabled = true
             controller.show(3000)
         }
+        video.setVideoPath(f.absolutePath)
     }
 
     private fun showAudioInfo(f: File) {
@@ -108,6 +164,11 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (mp != null) {
+            resumeAt = control.getCurrentPosition()
+            playWhenReady = video.isPlaying
+        }
+        controller.hide()
         video.pause()
     }
 

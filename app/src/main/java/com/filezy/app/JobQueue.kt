@@ -42,6 +42,9 @@ object JobQueue {
         var percent = -1
 
         @Volatile
+        var stats = ""
+
+        @Volatile
         var result: Any? = null
 
         @Volatile
@@ -153,6 +156,7 @@ object JobQueue {
         task.job.listener = { text, pct ->
             task.text = text
             task.percent = pct
+            task.stats = task.job.stats
             notifyChanged(false)
         }
         notifyChanged(true)

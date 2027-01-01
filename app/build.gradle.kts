@@ -15,7 +15,7 @@ android {
         // CI, Build Filezy and Make Release, so any newer build installs over an older one. Fallbacks are for local builds.
         versionCode = System.getenv("FILEZY_VERSION_CODE")?.toIntOrNull()
             ?: (System.currentTimeMillis() / 60000L).toInt()
-        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.0"
+        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.5-dev1"
     }
 
     // The signing key is NOT in the repository. The workflows decode it from GitHub Secrets and pass these variables.

@@ -14,7 +14,36 @@ import java.nio.file.Files
 object FileOps {
 
     /** [total] is filled in by a background scan while the job already runs, so it can still be 0 (= unknown). */
-    class Progress(@Volatile var done: Long = 0L, @Volatile var total: Long = 0L)
+    class Progress(@Volatile var done: Long = 0L, @Volatile var total: Long = 0L) {
+        private val samples = ArrayDeque<Pair<Long, Long>>() // time in ms to bytes done
+        private var pauses = 0
+
+        /** "45%  •  32 MB / 71 MB  •  12 MB/s  •  00:03 left"; the speed is the average of the last 5 seconds. */
+        fun line(job: Job): String {
+            val now = System.nanoTime() / 1_000_000
+            if (pauses != job.pauses) {
+                pauses = job.pauses
+                samples.clear()
+            }
+            if (samples.isEmpty() || now - samples.last().first >= 200) samples.addLast(now to done)
+            while (samples.size > 2 && now - samples.first().first > 5000) samples.removeFirst()
+            val ms = now - samples.first().first
+            val speed = if (ms >= 500) (done - samples.first().second) * 1000 / ms else 0L
+            val known = total > 0 && total >= done
+            var s = if (known) "${done * 100 / total}%  •  ${size(done)} / ${size(total)}" else size(done)
+            if (speed > 0) {
+                s += "  •  ${size(speed)}/s"
+                if (known) s += "  •  ${android.text.format.DateUtils.formatElapsedTime((total - done) / speed)} left"
+            }
+            return s
+        }
+
+        private fun size(b: Long): String = when {
+            b >= 1L shl 30 -> String.format(java.util.Locale.US, "%.2f GB", b / 1073741824.0)
+            b >= 1L shl 20 -> String.format(java.util.Locale.US, "%.1f MB", b / 1048576.0)
+            else -> "${b / 1024} KB"
+        }
+    }
 
     /** One system call that tells file / folder / link and the size (the old code needed three for the same). */
     private fun lstat(f: File): StructStat? = try {
@@ -52,7 +81,7 @@ object FileOps {
     }
 
     /** Big chunks: the kernel copies file to file itself (sendfile), the data never goes through the app. */
-    private const val CHUNK = 8L * 1024 * 1024
+    private const val CHUNK = 2L * 1024 * 1024
 
     fun copy(src: File, dst: File, job: Job, p: Progress) {
         job.check()
@@ -85,7 +114,7 @@ object FileOps {
                     if (n <= 0L) break
                     pos += n
                     p.done += n
-                    job.report(src.name, p.done, p.total)
+                    job.report(src.name, p.done, p.total, p.line(job))
                 }
                 // files that report no size (or a source that cannot be copied by the kernel): plain read / write
                 if (pos < size || size == 0L) {
@@ -97,7 +126,7 @@ object FileOps {
                         if (n < 0) break
                         os.write(buf, 0, n)
                         p.done += n
-                        job.report(src.name, p.done, p.total)
+                        job.report(src.name, p.done, p.total, p.line(job))
                     }
                 }
             }

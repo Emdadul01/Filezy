@@ -49,7 +49,8 @@ object JobNotifier {
         } else {
             val paused = t.job.paused
             b.setContentTitle(if (paused) t.title + " (" + ctx.getString(R.string.paused) + ")" else t.title)
-            b.setContentText(t.text)
+            b.setContentText(t.stats.ifEmpty { t.text })
+            if (t.stats.isNotEmpty()) b.setStyle(NotificationCompat.BigTextStyle().bigText(t.text + "\n" + t.stats))
             if (t.percent >= 0) b.setProgress(100, t.percent, false) else b.setProgress(0, 0, !paused)
             b.addAction(
                 0,

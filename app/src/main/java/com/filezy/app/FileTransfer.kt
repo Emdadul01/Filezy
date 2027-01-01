@@ -63,7 +63,7 @@ object FileTransfer {
             val prog = FileOps.Progress()
             // the copy starts at once; the total (for the percent) is counted on the side and appears when it is known
             if (!viaRoot) {
-                val scan = items.map { it.file }
+                val scan = items.filter { decisions[it.path] != PasteConflicts.SKIP }.map { it.file }
                 kotlin.concurrent.thread(isDaemon = true, name = "size-scan") {
                     var t = 0L
                     for (f in scan) t += FileOps.sizeOf(f)
