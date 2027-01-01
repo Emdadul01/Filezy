@@ -1,4 +1,7 @@
 # Changes (v1.5)
+- New: PDF, Word, Excel, PowerPoint, disk image, binary, database, font, audio and video files have new icons.
+- New: code, JSON, Markdown and text files have their own icons (code files show the language name).
+- New: archive files have a zipper icon that shows their format (ZIP, 7Z, RAR, TAR, GZ and more).
 - Fix: forward, backward and the seek bar in the video / audio player now go to the exact position.
 - Fix: the player continues from the same place after you leave the app and come back.
 - New: copy and move show percent, size done, speed and time left.

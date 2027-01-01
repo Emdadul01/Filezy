@@ -142,7 +142,7 @@ class LockBadgeDrawable(private val base: Drawable) : Drawable() {
         if (w <= 0f || h <= 0f) return
         val s = minOf(w, h) * 0.38f
         val x0 = b.left + w * 0.93f - s
-        val y0 = b.top + h * 0.96f - s
+        val y0 = b.top + h * 0.04f
 
         // body and shackle, first as a wide white outline, then in black
         val cx = x0 + s * 0.5f
