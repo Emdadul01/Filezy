@@ -1,7 +1,11 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.chaquo.python")
 }
+
+// 3.11 still supports 32-bit (armeabi-v7a)
+chaquopy { defaultConfig { version = "3.11" } }
 
 android {
     namespace = "com.filezy.app"
@@ -100,6 +104,9 @@ dependencies {
 
     // FTP, SFTP, PDF
     implementation("commons-net:commons-net:3.11.1")
+    implementation("org.apache.ftpserver:ftpserver-core:1.2.0")
+    implementation("org.luaj:luaj-jse:3.0.1")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
     implementation("com.github.mwiede:jsch:0.2.21")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 

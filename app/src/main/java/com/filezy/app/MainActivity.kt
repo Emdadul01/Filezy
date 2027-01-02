@@ -889,6 +889,8 @@ class MainActivity : AppCompatActivity() {
         on(R.id.toolAuto) { startActivity(Intent(this, AutomationActivity::class.java)) }
         on(R.id.toolRemote) { startActivity(Intent(this, RemoteActivity::class.java)) }
         on(R.id.toolPdf) { startActivity(Intent(this, PdfToolsActivity::class.java)) }
+        on(R.id.toolRoot) { startActivity(Intent(this, RootToolsActivity::class.java)) }
+        on(R.id.toolDev) { startActivity(Intent(this, DevToolsActivity::class.java)) }
         on(R.id.toolTrash) { startActivity(Intent(this, TrashActivity::class.java)) }
         on(R.id.toolConvert) { startActivity(Intent(this, com.filezy.app.convert.ConvertActivity::class.java)) }
     }
