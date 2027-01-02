@@ -2208,19 +2208,6 @@ class MainActivity : AppCompatActivity() {
         return if (paths.contains(e.path)) paths else listOf(e.path)
     }
 
-    private fun openEntry(e: FileEntry) {
-        val ext = e.ext.lowercase()
-        if (e.isDir || (ext != "sh" && ext != "apk")) return openEntryDefault(e)
-        val options = if (ext == "sh") arrayOf("Run", "Run as root", "Open") else arrayOf("Open / install", "Sign APK")
-        MaterialAlertDialogBuilder(this).setTitle(e.name).setItems(options) { _, i ->
-            when {
-                options[i].startsWith("Open") -> openEntryDefault(e)
-                ext == "sh" -> runScript(e, i == 1)
-                else -> signApk(e)
-            }
-        }.show()
-    }
-
     private fun runScript(e: FileEntry, root: Boolean) {
         startActivity(Intent(this, ScriptActivity::class.java).putExtra("path", e.path).putExtra("root", root))
     }
@@ -2237,7 +2224,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openEntryDefault(e: FileEntry) {
+    private fun openEntry(e: FileEntry) {
         if (e.isDir) {
             open(e.file)
             return
