@@ -54,10 +54,13 @@ class Egl(window: Any, forEncoder: Boolean) {
 
 /** Draws a video frame with adjust, filter and vignette, then the text picture. Needs a current [Egl]. */
 class FrameRenderer {
-    private val textures = IntArray(3).also { GLES20.glGenTextures(3, it, 0) }
+    private val textures = IntArray(4).also { GLES20.glGenTextures(4, it, 0) }
     val videoTexture: Int get() = textures[0]
     private val lutTexture get() = textures[1]
     private val textTexture get() = textures[2]
+
+    /** A second video input, for the fast preview. */
+    val fastTexture: Int get() = textures[3]
     private var hasText = false
     private var color = ColorParams()
     private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
@@ -69,6 +72,7 @@ class FrameRenderer {
 
     init {
         setup(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, videoTexture)
+        setup(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, fastTexture)
         setup(GLES20.GL_TEXTURE_2D, lutTexture)
         setup(GLES20.GL_TEXTURE_2D, textTexture)
         setColor(color)
@@ -107,7 +111,7 @@ class FrameRenderer {
     /** [rotation] turns the picture clockwise; [videoAspect] is the shape after turning. */
     fun draw(
         matrix: FloatArray, rotation: Int, videoAspect: Float, canvasAspect: Float, fill: Boolean,
-        texWidth: Int, texHeight: Int, x: Int, y: Int, width: Int, height: Int
+        texWidth: Int, texHeight: Int, x: Int, y: Int, width: Int, height: Int, source: Int = videoTexture
     ) {
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
@@ -140,7 +144,7 @@ class FrameRenderer {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, lutTexture)
         GLES20.glUniform1i(at("uLut"), 1)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, videoTexture)
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, source)
         GLES20.glUniform1i(at("uTex"), 0)
         quad(p)
         if (hasText) {
@@ -162,7 +166,7 @@ class FrameRenderer {
     }
 
     fun release() {
-        GLES20.glDeleteTextures(3, textures, 0)
+        GLES20.glDeleteTextures(4, textures, 0)
         GLES20.glDeleteProgram(videoProgram)
         GLES20.glDeleteProgram(textProgram)
     }

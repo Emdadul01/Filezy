@@ -22,6 +22,7 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
@@ -43,6 +44,7 @@ import com.filezy.app.photo.Adjust
 import com.filezy.app.photo.ColorParams
 import com.filezy.app.photo.Filter
 import com.filezy.app.video.Exporter
+import com.filezy.app.video.FastPlayer
 import com.filezy.app.video.Preview
 import com.filezy.app.video.Ratio
 import com.filezy.app.video.TextArt
@@ -53,6 +55,7 @@ import com.filezy.app.video.VideoInfo
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import kotlin.concurrent.thread
+import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -109,6 +112,10 @@ class VideoEditorActivity : AppCompatActivity() {
     private var playing = false
     private var position = 0L
     private var videoSurface: Surface? = null
+    private var fastSurface: Surface? = null
+    private var fast: FastPlayer? = null
+    private var fastBroken = false
+    private var fastShown = 0L
     private var musicReady = false
     private var seeking = false
     private var seekTarget = 0L
@@ -290,13 +297,27 @@ class VideoEditorActivity : AppCompatActivity() {
         stage.addView(playIcon, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER))
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         texture.surfaceTextureListener = surfaceListener
+        // a tap plays or pauses; in the text tool a drag moves the text
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var dragged = false
         texture.setOnTouchListener { _, event ->
-            if (tool == Tool.TEXT && selectedText >= 0) {
-                if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
-                    moveText(event.x, event.y)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    dragged = false
                 }
-            } else if (event.actionMasked == MotionEvent.ACTION_UP) {
-                if (playing) pause() else play()
+                MotionEvent.ACTION_MOVE -> if (tool == Tool.TEXT && selectedText >= 0) {
+                    if (dragged || hypot(event.x - downX, event.y - downY) > slop) {
+                        dragged = true
+                        moveText(event.x, event.y)
+                    }
+                }
+                MotionEvent.ACTION_UP -> if (!dragged) {
+                    if (playing) pause() else play()
+                }
             }
             true
         }
@@ -389,6 +410,7 @@ class VideoEditorActivity : AppCompatActivity() {
                     }
                 }
                 chips(*items.toTypedArray())
+                if (needsFast()) panel.addView(label(getString(R.string.ve_fast_hint), 11f, dim))
             }
             Tool.VOLUME -> {
                 slider(R.string.ve_volume, 0, 200, volume, "%") {
@@ -438,6 +460,7 @@ class VideoEditorActivity : AppCompatActivity() {
     }
 
     private fun setRemove(value: Boolean) {
+        pause() // the fast preview has its own copy of the kept parts
         removeSelection = value
         changed = true
         trim.removeMode = value
@@ -467,6 +490,7 @@ class VideoEditorActivity : AppCompatActivity() {
         val items = Adjust.values().map { a -> chip(getString(names[a.ordinal]), a == active) { adjustPanel(a) } }
         val reset = chip(getString(R.string.pe_reset), false) {
             color = ColorParams().with(color.filter, color.strength)
+            changed = true
             preview?.setColor(color)
             adjustPanel(Adjust.BRIGHTNESS)
         }
@@ -511,11 +535,13 @@ class VideoEditorActivity : AppCompatActivity() {
             choose,
             chip(getString(R.string.ve_loop), soundLoop) {
                 soundLoop = !soundLoop
+                changed = true
                 if (musicReady) music?.isLooping = soundLoop
                 showPanel()
             },
             chip(getString(R.string.ve_remove_sound), false) {
                 sound = null
+                changed = true
                 releaseMusic()
                 showPanel()
             }
@@ -590,6 +616,7 @@ class VideoEditorActivity : AppCompatActivity() {
             },
             chip(getString(R.string.ve_delete), false) {
                 texts.removeAt(selectedText)
+                changed = true
                 selectedText = texts.size - 1
                 updateShape()
                 showPanel()
@@ -673,7 +700,10 @@ class VideoEditorActivity : AppCompatActivity() {
 
     private val surfaceListener = object : TextureView.SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-            preview = Preview(surface, width, height, info.shownWidth, info.shownHeight) { preparePlayer(it) }
+            preview = Preview(surface, width, height, info.shownWidth, info.shownHeight) { normal, quick ->
+                fastSurface = quick
+                preparePlayer(normal)
+            }
             preview?.setColor(color)
             updateShape()
         }
@@ -782,6 +812,7 @@ class VideoEditorActivity : AppCompatActivity() {
         releaseVideoPlayer()
         releaseMusic()
         videoSurface = null
+        fastSurface = null
         preview?.release()
         preview = null
     }
@@ -811,21 +842,40 @@ class VideoEditorActivity : AppCompatActivity() {
         else -> endMs
     }
 
+    /** Speeds that MediaPlayer cannot show smoothly: the picture just stops. */
+    private fun needsFast(): Boolean = !fastBroken && (speed > 2f || speed * info.fps > 130 ||
+        (speed > 1.25f && info.width * info.height > 3_000_000))
+
     private fun play() {
         val p = player ?: return
-        if (!ready || edit().ranges(info.durationMs).isEmpty()) return
+        if (!ready || playing) return
+        val ranges = edit().ranges(info.durationMs)
+        if (ranges.isEmpty()) {
+            Toast.makeText(this, R.string.ve_nothing, Toast.LENGTH_SHORT).show()
+            return
+        }
         val outside = if (removeSelection) position in startMs until endMs else position < startMs || position >= endMs - 50
         if (outside || position >= info.durationMs - 50) {
             seek(if (removeSelection && position < info.durationMs - 50 && endMs < info.durationMs - 50) endMs else firstKept())
         }
         playing = true
         playIcon.visibility = View.GONE
+        val quick = fastSurface
+        if (needsFast() && quick != null) {
+            // the music starts with the first picture
+            fast = FastPlayer(
+                source.path, quick, info.rotation, speed, ranges, position * 1000, ::onFastFrame, ::onFastError
+            )
+            return
+        }
+        // without the fast preview MediaPlayer stays at a speed it can show
+        val wanted = if (fastBroken) min(speed, 2f) else speed
         runCatching {
             p.start()
             // changing the speed makes the player buffer again, so only when it really changes
-            if (speed != appliedSpeed) {
-                p.playbackParams = PlaybackParams().setSpeed(speed)
-                appliedSpeed = speed
+            if (wanted != appliedSpeed) {
+                p.playbackParams = PlaybackParams().setSpeed(wanted)
+                appliedSpeed = wanted
             }
         }
         syncMusic()
@@ -833,12 +883,37 @@ class VideoEditorActivity : AppCompatActivity() {
         ticker.post(tick)
     }
 
+    private fun onFastFrame(from: FastPlayer, ms: Long, jumped: Boolean) {
+        if (fast !== from) return
+        position = ms
+        trim.position = ms
+        if (jumped) syncMusic()
+        if (System.currentTimeMillis() - fastShown > 100) {
+            fastShown = System.currentTimeMillis()
+            updateTime()
+        }
+    }
+
+    private fun onFastError(from: FastPlayer) {
+        if (fast !== from) return
+        pause()
+        fastBroken = true
+        Toast.makeText(this, R.string.ve_fast_failed, Toast.LENGTH_LONG).show()
+        if (tool == Tool.SPEED) showPanel()
+        play()
+    }
+
     private fun pause() {
         playing = false
         ticker.removeCallbacks(tick)
+        val quick = fast
+        fast = null
+        quick?.stop()
         // pause() on a player that is not playing puts it into its error state: ask first
         runCatching { player?.let { if (ready && it.isPlaying) it.pause() } }
         runCatching { music?.let { if (musicReady && it.isPlaying) it.pause() } }
+        // the normal player shows the place where the fast one stopped
+        if (quick != null) seek(position)
         if (::playIcon.isInitialized) playIcon.visibility = View.VISIBLE
     }
 

@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.abs
@@ -34,6 +35,12 @@ class TrimBar(context: Context, private val accent: Int) : View(context) {
 
     private fun at(ms: Long) = handle + (width - 2 * handle) * (ms.toFloat() / duration)
     private fun time(px: Float) = ((px - handle) / (width - 2 * handle) * duration).toLong().coerceIn(0L, duration)
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // the handles are near the screen edges: a drag there must not count as the system "back" gesture
+        if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, width, height))
+    }
 
     override fun onDraw(canvas: Canvas) {
         val top = 3f * density

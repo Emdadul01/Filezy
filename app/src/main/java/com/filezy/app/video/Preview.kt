@@ -9,10 +9,13 @@ import android.view.Surface
 import com.filezy.app.photo.ColorParams
 import java.util.concurrent.atomic.AtomicReference
 
-/** Live preview: the player draws into [onSurface], which is shown on [target] with the same renderer as export. */
+/**
+ * Live preview with the same renderer as export, shown on [target]. [onSurface] gives two inputs: one for the normal
+ * player and one for the fast player. The one that sent the newest frame is shown.
+ */
 class Preview(
     private val target: SurfaceTexture, private var viewWidth: Int, private var viewHeight: Int,
-    private val videoWidth: Int, private val videoHeight: Int, onSurface: (Surface) -> Unit
+    private val videoWidth: Int, private val videoHeight: Int, onSurface: (normal: Surface, fast: Surface) -> Unit
 ) {
     private val thread = HandlerThread("video-preview").apply { start() }
     private val handler = Handler(thread.looper)
@@ -20,6 +23,9 @@ class Preview(
     private var renderer: FrameRenderer? = null
     private var input: SurfaceTexture? = null
     private var surface: Surface? = null
+    private var fastInput: SurfaceTexture? = null
+    private var fastSurface: Surface? = null
+    private var shownTexture = 0
     private val matrix = FloatArray(16)
     private var hasFrame = false
     private var canvasAspect = videoWidth.toFloat() / videoHeight
@@ -34,23 +40,34 @@ class Preview(
                 egl = Egl(target, false)
                 val r = FrameRenderer()
                 renderer = r
-                val st = SurfaceTexture(r.videoTexture)
+                val st = listen(r.videoTexture)
                 input = st
-                st.setOnFrameAvailableListener({
-                    safely {
-                        st.updateTexImage()
-                        st.getTransformMatrix(matrix)
-                        hasFrame = true
-                        draw()
-                    }
-                }, handler)
-                val s = Surface(st)
-                surface = s
-                Handler(Looper.getMainLooper()).post { if (!released) onSurface(s) }
+                val fst = listen(r.fastTexture)
+                fastInput = fst
+                val normal = Surface(st)
+                surface = normal
+                val fast = Surface(fst)
+                fastSurface = fast
+                Handler(Looper.getMainLooper()).post { if (!released) onSurface(normal, fast) }
             } catch (e: Exception) {
                 android.util.Log.e("Filezy", "video preview", e)
             }
         }
+    }
+
+    /** An input that shows its frames as they arrive. Call on the GL thread. */
+    private fun listen(texture: Int): SurfaceTexture {
+        val st = SurfaceTexture(texture)
+        st.setOnFrameAvailableListener({
+            safely {
+                st.updateTexImage()
+                st.getTransformMatrix(matrix)
+                shownTexture = texture
+                hasFrame = true
+                draw()
+            }
+        }, handler)
+        return st
     }
 
     /** Work on the GL thread; a GL error is logged and never closes the app. */
@@ -116,7 +133,7 @@ class Preview(
         }
         renderer?.draw(
             matrix, 0, videoWidth.toFloat() / videoHeight, canvasAspect, fill, videoWidth, videoHeight,
-            (viewWidth - w) / 2, (viewHeight - h) / 2, w, h
+            (viewWidth - w) / 2, (viewHeight - h) / 2, w, h, shownTexture
         )
         egl?.swap()
     }
@@ -126,6 +143,8 @@ class Preview(
         handler.post {
             surface?.release()
             input?.release()
+            fastSurface?.release()
+            fastInput?.release()
             renderer?.release()
             egl?.release()
             target.release()

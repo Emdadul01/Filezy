@@ -240,6 +240,7 @@ class Exporter(private val context: Context, private val source: File, private v
         private val matrix = FloatArray(16)
         private val minGap = 1_000_000L / fps
         private var lastTime = -1L
+        private var nextTime = 0L
 
         private var sourceWidth = width
         private var sourceHeight = height
@@ -280,7 +281,12 @@ class Exporter(private val context: Context, private val source: File, private v
         }
 
         /** false = too close to the frame before (speeding up gives more frames than needed). */
-        fun wants(time: Long) = lastTime < 0 || time - lastTime >= minGap * 3 / 4
+        fun wants(time: Long): Boolean = when {
+            lastTime < 0 -> true
+            // sped up: keep exactly [fps] pictures a second (4x must not make a 40 or 80 fps file)
+            !allKeys && edit.speed > 1f -> time >= nextTime - minGap / 4
+            else -> time - lastTime >= minGap * 3 / 4
+        }
 
         fun draw(time: Long) {
             check(arrived.tryAcquire(3, TimeUnit.SECONDS)) { "The video decoder stopped responding" }
@@ -293,6 +299,7 @@ class Exporter(private val context: Context, private val source: File, private v
             if (allKeys) encoder.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
             egl.swap(time * 1000)
             lastTime = time
+            nextTime = if (time >= nextTime + minGap) time + minGap else nextTime + minGap
             drain(false)
         }
 
