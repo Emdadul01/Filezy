@@ -70,7 +70,8 @@ class TrimBar(context: Context, private val accent: Int) : View(context) {
             canvas.drawRect(cx - density, height * 0.3f, cx + density, height * 0.7f, paint)
         }
         val p = at(position)
-        canvas.drawRect(p - density, 0f, p + density, height.toFloat(), paint)
+        canvas.drawRect(p - 1.5f * density, 0f, p + 1.5f * density, height.toFloat(), paint)
+        canvas.drawCircle(p, height / 2f, 6f * density, paint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -79,12 +80,18 @@ class TrimBar(context: Context, private val accent: Int) : View(context) {
         val px = event.x
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             parent?.requestDisallowInterceptTouchEvent(true)
-            val toStart = abs(px - (at(start) - handle / 2))
-            val toEnd = abs(px - (at(end) + handle / 2))
+            // only a touch on a handle (or just outside it) moves the cut; everything else moves the white line
+            val slop = 16f * density
+            val inside = 3f * density
+            val a = at(start)
+            val b = at(end)
+            val onStart = px >= a - handle - slop && px <= a + inside
+            val onEnd = px >= b - inside && px <= b + handle + slop
             dragging = when {
-                minOf(toStart, toEnd) > 24f * density -> 3
-                toStart <= toEnd -> 1
-                else -> 2
+                onStart && onEnd -> if (px < (a + b) / 2) 1 else 2
+                onStart -> 1
+                onEnd -> 2
+                else -> 3
             }
         }
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {

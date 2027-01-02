@@ -7,6 +7,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.view.Surface
 import com.filezy.app.photo.ColorParams
+import java.util.concurrent.atomic.AtomicReference
 
 /** Live preview: the player draws into [onSurface], which is shown on [target] with the same renderer as export. */
 class Preview(
@@ -36,7 +37,7 @@ class Preview(
                 val st = SurfaceTexture(r.videoTexture)
                 input = st
                 st.setOnFrameAvailableListener({
-                    if (!released) {
+                    safely {
                         st.updateTexImage()
                         st.getTransformMatrix(matrix)
                         hasFrame = true
@@ -52,27 +53,57 @@ class Preview(
         }
     }
 
-    private fun change(block: (FrameRenderer) -> Unit) {
-        handler.post {
-            val r = renderer
-            if (r != null && !released) {
-                block(r)
-                draw()
-            }
+    /** Work on the GL thread; a GL error is logged and never closes the app. */
+    private fun safely(block: () -> Unit) {
+        if (released) return
+        try {
+            block()
+        } catch (e: Exception) {
+            android.util.Log.e("Filezy", "video preview", e)
         }
     }
 
-    fun setColor(p: ColorParams) = change { it.setColor(p) }
+    // Sliders and finger moves send many values: only the newest waiting one is drawn.
+    private class Shape(val aspect: Float, val crop: Boolean, val text: Bitmap?)
 
-    fun setShape(aspect: Float, crop: Boolean, text: Bitmap?) = change {
-        canvasAspect = aspect
-        fill = crop
-        it.setText(text)
+    private val nextColor = AtomicReference<ColorParams?>()
+    private val nextShape = AtomicReference<Shape?>()
+    private val update = Runnable {
+        safely {
+            val r = renderer ?: return@safely
+            nextColor.getAndSet(null)?.let { r.setColor(it) }
+            nextShape.getAndSet(null)?.let {
+                canvasAspect = it.aspect
+                fill = it.crop
+                r.setText(it.text)
+            }
+            draw()
+        }
     }
 
-    fun resize(width: Int, height: Int) = change {
-        viewWidth = width
-        viewHeight = height
+    private fun changed() {
+        handler.removeCallbacks(update)
+        handler.post(update)
+    }
+
+    fun setColor(p: ColorParams) {
+        nextColor.set(p)
+        changed()
+    }
+
+    fun setShape(aspect: Float, crop: Boolean, text: Bitmap?) {
+        nextShape.set(Shape(aspect, crop, text))
+        changed()
+    }
+
+    fun resize(width: Int, height: Int) {
+        handler.post {
+            safely {
+                viewWidth = width
+                viewHeight = height
+                draw()
+            }
+        }
     }
 
     private fun draw() {

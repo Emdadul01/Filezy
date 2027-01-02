@@ -11,6 +11,7 @@ import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -107,6 +108,16 @@ class VideoEditorActivity : AppCompatActivity() {
     private var ready = false
     private var playing = false
     private var position = 0L
+    private var videoSurface: Surface? = null
+    private var musicReady = false
+    private var seeking = false
+    private var seekTarget = 0L
+    private var seekSent = 0L
+    private var seekDoneAt = 0L
+    private var appliedSpeed = 1f
+    private var errors = 0
+    private var picturesLoaded = false
+    private var textWaiting = false
     private val ticker = Handler(Looper.getMainLooper())
     private var poll: Runnable? = null
 
@@ -144,7 +155,6 @@ class VideoEditorActivity : AppCompatActivity() {
         }
         buildScreen()
         showTool(Tool.CUT)
-        loadPictures()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goBack()
         })
@@ -157,7 +167,10 @@ class VideoEditorActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         ticker.removeCallbacksAndMessages(null)
-        releasePlayers()
+        pause()
+        releaseVideoPlayer()
+        releaseMusic()
+        // the preview is released when Android takes the surface away (it may still be drawing here)
         super.onDestroy()
     }
 
@@ -291,7 +304,8 @@ class VideoEditorActivity : AppCompatActivity() {
 
         timeLabel = label("", 12f, dim)
         timeLabel.setPadding(0, dp(4), 0, dp(4))
-        root.addView(timeLabel)
+        // full width: new text 10 times a second must not lay out the whole screen again
+        root.addView(timeLabel, LinearLayout.LayoutParams(-1, -2))
         trim = TrimBar(this, accent)
         trim.duration = info.durationMs
         trim.end = info.durationMs
@@ -497,13 +511,12 @@ class VideoEditorActivity : AppCompatActivity() {
             choose,
             chip(getString(R.string.ve_loop), soundLoop) {
                 soundLoop = !soundLoop
-                music?.isLooping = soundLoop
+                if (musicReady) music?.isLooping = soundLoop
                 showPanel()
             },
             chip(getString(R.string.ve_remove_sound), false) {
                 sound = null
-                music?.release()
-                music = null
+                releaseMusic()
                 showPanel()
             }
         )
@@ -616,7 +629,14 @@ class VideoEditorActivity : AppCompatActivity() {
         val t = texts.getOrNull(selectedText) ?: return
         texts[selectedText] = change(t)
         changed = true
-        updateShape()
+        // drawing the text picture on every finger move is too much work: at most 20 a second
+        if (!textWaiting) {
+            textWaiting = true
+            ticker.postDelayed({
+                textWaiting = false
+                updateShape()
+            }, 50)
+        }
     }
 
     /** Finger position on the preview to a place on the output picture. */
@@ -671,23 +691,40 @@ class VideoEditorActivity : AppCompatActivity() {
     }
 
     private fun preparePlayer(surface: Surface) {
+        videoSurface = surface
         val p = MediaPlayer()
         player = p
         try {
             p.setDataSource(source.path)
             p.setSurface(surface)
             p.setOnPreparedListener {
+                if (player !== it) return@setOnPreparedListener
                 ready = true
+                appliedSpeed = 1f
                 applyVolume()
-                seek(if (position > 0) position else startMs)
+                // 1 and not 0: some phones show no picture for a seek to where they already are
+                seek(max(1L, if (position > 0) position else startMs))
                 prepareMusic()
+                loadPictures()
+            }
+            p.setOnSeekCompleteListener {
+                if (player !== it) return@setOnSeekCompleteListener
+                seeking = false
+                seekDoneAt = System.currentTimeMillis()
+                // the finger moved on while this seek was running: go to the newest place
+                if (seekTarget != seekSent) runSeek()
             }
             p.setOnCompletionListener {
-                if (playing) {
-                    seek(if (removeSelection && startMs <= 50) endMs else if (removeSelection) 0L else startMs)
-                    p.start()
+                if (player === it && playing) {
+                    seek(firstKept())
+                    it.start()
                     syncMusic()
                 }
+            }
+            p.setOnErrorListener { broken, what, extra ->
+                android.util.Log.e("Filezy", "video editor player error $what $extra")
+                if (player === broken) restartPlayer()
+                true
             }
             p.prepareAsync()
         } catch (e: Exception) {
@@ -695,30 +732,56 @@ class VideoEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun restartPlayer() {
+        pause()
+        releaseVideoPlayer()
+        val surface = videoSurface
+        if (++errors <= 2 && surface != null) preparePlayer(surface)
+        else Toast.makeText(this, R.string.ve_open_failed, Toast.LENGTH_LONG).show()
+    }
+
     private fun prepareMusic() {
+        releaseMusic()
+        val file = sound ?: return
+        val m = MediaPlayer()
+        music = m
+        try {
+            m.setDataSource(file.path)
+            m.setOnPreparedListener {
+                if (music !== it) return@setOnPreparedListener
+                musicReady = true
+                it.isLooping = soundLoop
+                applyVolume()
+                if (playing) syncMusic()
+            }
+            m.setOnErrorListener { _, _, _ -> true }
+            m.prepareAsync()
+        } catch (e: Exception) {
+            releaseMusic()
+            Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun releaseMusic() {
+        musicReady = false
         music?.release()
         music = null
-        val file = sound ?: return
-        music = runCatching {
-            MediaPlayer().apply {
-                setDataSource(file.path)
-                prepare()
-                isLooping = soundLoop
-            }
-        }.getOrNull()
-        applyVolume()
-        if (playing) syncMusic()
+    }
+
+    private fun releaseVideoPlayer() {
+        ready = false
+        seeking = false
+        runCatching { enhancer?.release() }
+        enhancer = null
+        player?.release()
+        player = null
     }
 
     private fun releasePlayers() {
         pause()
-        ready = false
-        enhancer?.release()
-        enhancer = null
-        player?.release()
-        player = null
-        music?.release()
-        music = null
+        releaseVideoPlayer()
+        releaseMusic()
+        videoSurface = null
         preview?.release()
         preview = null
     }
@@ -741,57 +804,89 @@ class VideoEditorActivity : AppCompatActivity() {
         }
     }
 
+    /** The first moment that stays in the video. */
+    private fun firstKept(): Long = when {
+        !removeSelection -> startMs
+        startMs > 50 -> 0L
+        else -> endMs
+    }
+
     private fun play() {
         val p = player ?: return
-        if (!ready) return
+        if (!ready || edit().ranges(info.durationMs).isEmpty()) return
         val outside = if (removeSelection) position in startMs until endMs else position < startMs || position >= endMs - 50
         if (outside || position >= info.durationMs - 50) {
-            seek(if (!removeSelection) startMs else if (position >= info.durationMs - 50) 0L else endMs)
+            seek(if (removeSelection && position < info.durationMs - 50 && endMs < info.durationMs - 50) endMs else firstKept())
         }
         playing = true
         playIcon.visibility = View.GONE
         runCatching {
             p.start()
-            p.playbackParams = PlaybackParams().setSpeed(speed)
+            // changing the speed makes the player buffer again, so only when it really changes
+            if (speed != appliedSpeed) {
+                p.playbackParams = PlaybackParams().setSpeed(speed)
+                appliedSpeed = speed
+            }
         }
         syncMusic()
+        ticker.removeCallbacks(tick)
         ticker.post(tick)
     }
 
     private fun pause() {
         playing = false
         ticker.removeCallbacks(tick)
-        if (ready) {
-            runCatching { player?.pause() }
-            runCatching { music?.pause() }
-        }
+        // pause() on a player that is not playing puts it into its error state: ask first
+        runCatching { player?.let { if (ready && it.isPlaying) it.pause() } }
+        runCatching { music?.let { if (musicReady && it.isPlaying) it.pause() } }
         if (::playIcon.isInitialized) playIcon.visibility = View.VISIBLE
     }
 
     private val tick: Runnable = object : Runnable {
+        private var shown = 0L
+
         override fun run() {
             val p = player ?: return
             if (!playing) return
-            position = p.currentPosition.toLong()
-            if (removeSelection) {
-                if (position >= startMs && position < endMs - 100) {
-                    seek(if (endMs >= info.durationMs - 50) 0L else endMs)
+            // while a seek runs the player still reports the old place
+            if (!seeking && System.currentTimeMillis() - seekDoneAt > 250) {
+                position = p.currentPosition.toLong()
+                if (removeSelection) {
+                    if (position >= startMs && position < endMs - 100) {
+                        seek(if (endMs >= info.durationMs - 50) firstKept() else endMs)
+                        syncMusic()
+                    }
+                } else if (position >= endMs || position < startMs - 500) {
+                    seek(startMs)
                     syncMusic()
                 }
-            } else if (position >= endMs || position < startMs - 500) {
-                seek(startMs)
-                syncMusic()
+                trim.position = position
+                if (System.currentTimeMillis() - shown > 100) {
+                    shown = System.currentTimeMillis()
+                    updateTime()
+                }
             }
-            trim.position = position
-            updateTime()
             ticker.postDelayed(this, 40)
         }
     }
 
+    /** One seek at a time: places asked for in between are replaced by the newest one. */
     private fun seek(ms: Long) {
         position = ms
         trim.position = ms
-        if (ready) player?.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
+        seekTarget = ms
+        if (ready && !seeking) runSeek()
+    }
+
+    private fun runSeek() {
+        val p = player ?: return
+        seekSent = seekTarget
+        seeking = true
+        try {
+            p.seekTo(seekSent, MediaPlayer.SEEK_CLOSEST)
+        } catch (e: IllegalStateException) {
+            seeking = false
+        }
     }
 
     /** Where source time [ms] lands in the finished video. */
@@ -802,12 +897,13 @@ class VideoEditorActivity : AppCompatActivity() {
 
     private fun syncMusic() {
         val m = music ?: return
+        if (!musicReady) return
         val length = m.duration
         if (length <= 0) return
         var at = outputTime(position)
         if (soundLoop) at %= length
         if (at >= length) {
-            m.pause()
+            if (m.isPlaying) m.pause()
             return
         }
         m.seekTo(at.toInt())
@@ -825,26 +921,38 @@ class VideoEditorActivity : AppCompatActivity() {
     }
 
     private fun loadPictures() {
+        if (picturesLoaded) return
+        picturesLoaded = true
         val path = source.path
         val height = dp(52)
         val duration = info.durationMs
+        val width = max(1, info.shownWidth * height / info.shownHeight)
         thread {
             val mmr = MediaMetadataRetriever()
-            runCatching {
+            try {
                 mmr.setDataSource(path)
-                for (i in 0 until 10) {
+                for (i in 0 until 8) {
                     if (isDestroyed) break
-                    val frame = mmr.getFrameAtTime(duration * 1000 * i / 10, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        ?: continue
-                    val width = max(1, frame.width * height / frame.height)
-                    val small = Bitmap.createScaledBitmap(frame, width, height, true)
+                    val at = duration * 1000 * i / 8
+                    // a full 4K frame is over 30 MB: ask for a small one where Android can do that
+                    val frame: Bitmap? = if (Build.VERSION.SDK_INT >= 27) {
+                        mmr.getScaledFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, width, height)
+                    } else {
+                        mmr.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let {
+                            Bitmap.createScaledBitmap(it, width, height, true)
+                        }
+                    }
+                    val small = frame ?: continue
                     runOnUiThread {
                         trim.pictures.add(small)
                         trim.invalidate()
                     }
                 }
+            } catch (e: Throwable) {
+                // the strip stays empty
+            } finally {
+                runCatching { mmr.release() }
             }
-            runCatching { mmr.release() }
         }
     }
 
