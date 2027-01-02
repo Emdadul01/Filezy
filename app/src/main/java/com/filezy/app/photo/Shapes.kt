@@ -32,6 +32,16 @@ class Shape(
     val angle: Float = 0f,
     val text: String = ""
 ) {
+    companion object {
+        /** Height of one line of text compared with its letter size. */
+        const val LINE_HEIGHT = 1.25f
+
+        /** Letter size for a position of the size slider (which is also the line width of other shapes). */
+        fun textSizeFor(width: Float): Float = 0.035f + width * 2f
+
+        fun widthForTextSize(size: Float): Float = (size - 0.035f) / 2f
+    }
+
     fun copy(
         points: FloatArray = this.points,
         color: Int = this.color,
@@ -42,6 +52,18 @@ class Shape(
     ) = Shape(type, points, color, width, filled, angle, text)
 
     fun bounds(): Box = Geometry.bounds(points)
+
+    /** Text only: the letter size in image units. */
+    fun textSize(): Float = bounds().h / text.split('\n').size / LINE_HEIGHT
+
+    /** Text only: bigger or smaller letters around the same middle. */
+    fun withTextSize(size: Float): Shape {
+        val b = bounds()
+        val f = size / max(textSize(), 1e-6f)
+        return copy(points = FloatArray(points.size) {
+            if (it % 2 == 0) b.cx + (points[it] - b.cx) * f else b.cy + (points[it] - b.cy) * f
+        })
+    }
 
     /** (x, y) seen by the shape itself, that is, before it was turned. */
     fun toLocal(x: Float, y: Float): FloatArray {

@@ -129,10 +129,13 @@ object Renderer {
             val bottom = min(h, end + radius)
             val pixels = IntArray(w * (bottom - top))
             src.getPixels(pixels, 0, w, 0, top, w, bottom - top)
-            ColorEngine.colors(pixels, w, top, h, p)
+            Parallel.rows(bottom - top) { a, b -> ColorEngine.colors(pixels, w, top, h, p, a, b) }
             if (amount > 0) {
                 val sharp = IntArray(w * (end - y))
-                ColorEngine.sharpen(pixels, sharp, w, bottom - top, y - top, end - top, radius, amount)
+                val first = y - top
+                Parallel.rows(end - y) { a, b ->
+                    ColorEngine.sharpen(pixels, sharp, w, bottom - top, first + a, first + b, radius, amount, first)
+                }
                 out.setPixels(sharp, 0, w, 0, y, w, end - y)
             } else {
                 out.setPixels(pixels, 0, w, 0, y, w, end - y)
@@ -141,9 +144,6 @@ object Renderer {
         }
         return out
     }
-
-    /** Height of one line of text as a part of the text box; also used to size a new text box. */
-    const val LINE_HEIGHT = 1.25f
 
     fun textPaint(size: Float, color: Int): Paint {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -202,7 +202,7 @@ object Renderer {
             }
             ShapeType.STAR -> canvas.drawPath(star(box), paint)
             ShapeType.TEXT -> text(canvas, shape, box)
-            ShapeType.PIXELATE -> pixelate(canvas, box, under, scale)
+            ShapeType.PIXELATE -> pixelate(canvas, box, under, scale, shape.width)
         }
         canvas.restore()
     }
@@ -245,7 +245,7 @@ object Renderer {
     private fun text(canvas: Canvas, shape: Shape, box: Box) {
         val lines = shape.text.split('\n')
         val line = box.h / lines.size
-        val paint = textPaint(line / LINE_HEIGHT, shape.color)
+        val paint = textPaint(line / Shape.LINE_HEIGHT, shape.color)
         // a thin dark (or light) edge keeps the text readable on any photo
         val edge = Paint(paint)
         val light = Color.red(shape.color) * 3 + Color.green(shape.color) * 6 + Color.blue(shape.color) > 1280
@@ -264,13 +264,14 @@ object Renderer {
         }
     }
 
-    private fun pixelate(canvas: Canvas, box: Box, under: Bitmap, scale: Float) {
+    private fun pixelate(canvas: Canvas, box: Box, under: Bitmap, scale: Float, size: Float) {
         val l = box.l.toInt().coerceIn(0, under.width)
         val t = box.t.toInt().coerceIn(0, under.height)
         val r = box.r.roundToInt().coerceIn(0, under.width)
         val b = box.b.roundToInt().coerceIn(0, under.height)
         if (r - l < 1 || b - t < 1) return
-        val block = max(2, (scale / 50f).roundToInt())
+        // the size slider sets how coarse the blocks are
+        val block = max(2, (scale * (0.008f + size * 1.5f)).roundToInt())
         val paint = Paint()
         val strip = IntArray((r - l) * block)
         var y = t

@@ -79,7 +79,10 @@ object ColorEngine {
      * Colour work (everything except sharpen) on rows of a [width] x [fullHeight] picture. [pixels] holds whole rows,
      * the first one being row [firstRow], so a big picture can be done in strips.
      */
-    fun colors(pixels: IntArray, width: Int, firstRow: Int, fullHeight: Int, p: ColorParams) {
+    fun colors(
+        pixels: IntArray, width: Int, firstRow: Int, fullHeight: Int, p: ColorParams,
+        from: Int = 0, to: Int = pixels.size / width
+    ) {
         val t = tables(p)
         val saturation = 1f + p[Adjust.SATURATION] / 100f
         val strength = if (p.filter == Filter.NONE) 0f else p.strength / 100f
@@ -89,8 +92,7 @@ object ColorEngine {
         val cx = (width - 1) / 2f
         val cy = (fullHeight - 1) / 2f
         val corner = max(cx * cx + cy * cy, 1f)
-        val rows = pixels.size / width
-        for (row in 0 until rows) {
+        for (row in from until to) {
             val dy = firstRow + row - cy
             for (x in 0 until width) {
                 val i = row * width + x
@@ -134,11 +136,14 @@ object ColorEngine {
     fun sharpenRadius(longSide: Int): Int = max(1, longSide / 1600)
 
     /**
-     * Sharpens rows [from] until [to] of [src] into [dst] (dst starts at row [from]). Rows up to [radius] away are
+     * Sharpens rows [from] until [to] of [src] into [dst] (dst starts at row [dstFirst]). Rows up to [radius] away are
      * read, so a strip needs that many extra rows above and below (except at the edge of the picture).
      */
-    fun sharpen(src: IntArray, dst: IntArray, width: Int, height: Int, from: Int, to: Int, radius: Int, amount: Int) {
-        val k = amount / 100f * 1.2f
+    fun sharpen(
+        src: IntArray, dst: IntArray, width: Int, height: Int, from: Int, to: Int, radius: Int, amount: Int,
+        dstFirst: Int = from
+    ) {
+        val k = amount / 100f * 2f
         for (y in from until to) {
             val up = max(0, y - radius) * width
             val down = min(height - 1, y + radius) * width
@@ -157,7 +162,7 @@ object ColorEngine {
                     out = out or ((v + (v - around) * k).roundToInt().coerceIn(0, 255) shl shift)
                     shift -= 8
                 }
-                dst[(y - from) * width + x] = out
+                dst[(y - dstFirst) * width + x] = out
             }
         }
     }

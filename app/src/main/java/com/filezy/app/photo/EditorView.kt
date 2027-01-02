@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
@@ -29,7 +30,15 @@ class EditorView(context: Context) : View(context) {
         STAR(ShapeType.STAR), TEXT(ShapeType.TEXT), PIXELATE(ShapeType.PIXELATE), ERASER(null)
     }
 
-    private enum class Drag { NONE, PAN, CROP, CORNER, EDGE, FREE_MOVE, NEW_SHAPE, MOVE_SHAPE, RESIZE, END, ROTATE, ERASE }
+    private enum class Drag {
+        NONE, PAN, CROP, CORNER, EDGE, FREE_MOVE, FREE_RESIZE, NEW_SHAPE, MOVE_SHAPE, RESIZE, END, ROTATE, ERASE
+    }
+
+    companion object {
+        /** Smallest and largest width or height in free edit, compared with the picture. */
+        const val MIN_STRETCH = 0.1f
+        const val MAX_STRETCH = 3f
+    }
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -58,14 +67,32 @@ class EditorView(context: Context) : View(context) {
     // ---- free edit
     private var moveX = 0f
     private var moveY = 0f
-    private var freeScale = 1f
     var freeAngle = 0f
         private set
-    private var stretchX = 1f
-    private var stretchY = 1f
+    var stretchX = 1f
+        private set
+    var stretchY = 1f
+        private set
     var freeBackground = 0
         private set
-    var onFreeAngle: ((Float) -> Unit)? = null
+    private var freeHandle = CropHandle.MOVE
+
+    /** A finger changed the angle or size in free edit: the sliders follow. */
+    var onFreeChanged: (() -> Unit)? = null
+
+    /** Straighten preview: the picture is shown turned, without waiting for a new bitmap. */
+    var tilt = 0f
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** Shows a dot as big as the brush in the middle, while the size or colour is being chosen. */
+    var showBrush = false
+        set(value) {
+            field = value
+            invalidate()
+        }
 
     // ---- drawing
     var shapes: List<Shape> = emptyList()
@@ -120,7 +147,8 @@ class EditorView(context: Context) : View(context) {
         val old = bitmap
         bitmap = bm
         if (bm == null) return
-        if (old == null || old.width != bm.width || old.height != bm.height) resetView()
+        // the quick preview while a slider moves is the same picture, only smaller: keep the zoom for it
+        if (old == null || abs(old.width.toFloat() / old.height - bm.width.toFloat() / bm.height) > 0.02f) resetView()
         invalidate()
     }
 
@@ -135,6 +163,8 @@ class EditorView(context: Context) : View(context) {
         }
         resetQuad()
         resetFree()
+        tilt = 0f
+        showBrush = false
         shapes = emptyList()
         selected = -1
         undoStack.clear()
@@ -182,7 +212,6 @@ class EditorView(context: Context) : View(context) {
     fun resetFree() {
         moveX = 0f
         moveY = 0f
-        freeScale = 1f
         freeAngle = 0f
         stretchX = 1f
         stretchY = 1f
@@ -199,13 +228,13 @@ class EditorView(context: Context) : View(context) {
 
     private fun freeCorners(): FloatArray {
         val bm = bitmap ?: return identityQuad()
-        return Geometry.freeQuad(bm.width.toFloat(), bm.height.toFloat(), moveX, moveY, freeScale, freeAngle, stretchX, stretchY)
+        return Geometry.freeQuad(bm.width.toFloat(), bm.height.toFloat(), moveX, moveY, 1f, freeAngle, stretchX, stretchY)
     }
 
     /** Free edit corners as parts of the picture, or null when nothing was moved. */
     fun freeResult(): FloatArray? {
         val bm = bitmap ?: return null
-        if (moveX == 0f && moveY == 0f && freeScale == 1f && freeAngle == 0f && stretchX == 1f && stretchY == 1f) return null
+        if (moveX == 0f && moveY == 0f && freeAngle == 0f && stretchX == 1f && stretchY == 1f) return null
         val c = freeCorners()
         return FloatArray(8) { c[it] / if (it % 2 == 0) bm.width else bm.height }
     }
@@ -296,8 +325,8 @@ class EditorView(context: Context) : View(context) {
 
     private fun fitScale(): Float {
         val bm = bitmap ?: return 1f
-        // distort needs room around the picture to pull corners outwards
-        val pad = if (mode == Mode.DISTORT) min(width, height) * 0.12f else dp(24f)
+        // distort and free edit need room around the picture to pull dots outwards
+        val pad = if (mode == Mode.DISTORT || mode == Mode.FREE) min(width, height) * 0.12f else dp(24f)
         return max(0.01f, min((width - 2 * pad) / bm.width, (height - 2 * pad) / bm.height))
     }
 
@@ -330,6 +359,15 @@ class EditorView(context: Context) : View(context) {
                 canvas.save()
                 canvas.translate(originX(), originY())
                 canvas.scale(scale(), scale())
+                if (tilt != 0f) {
+                    // turned and enlarged just enough that no empty corner shows, exactly like the applied result
+                    val w = bm.width.toFloat()
+                    val h = bm.height.toFloat()
+                    val grow = 1f / Geometry.straightenScale(w, h, tilt)
+                    canvas.clipRect(0f, 0f, w, h)
+                    canvas.scale(grow, grow, w / 2f, h / 2f)
+                    canvas.rotate(tilt, w / 2f, h / 2f)
+                }
                 canvas.drawBitmap(bm, 0f, 0f, bitmapPaint)
                 if (mode == Mode.DRAW) {
                     canvas.clipRect(0f, 0f, bm.width.toFloat(), bm.height.toFloat())
@@ -338,9 +376,21 @@ class EditorView(context: Context) : View(context) {
                 }
                 canvas.restore()
                 if (mode == Mode.CROP) drawCrop(canvas)
-                if (mode == Mode.DRAW) drawSelection(canvas)
+                if (mode == Mode.DRAW) {
+                    drawSelection(canvas)
+                    if (showBrush) drawBrush(canvas)
+                }
             }
         }
+    }
+
+    private fun drawBrush(canvas: Canvas) {
+        val radius = max(dp(1f), drawWidth * longSide() * scale() / 2f)
+        fill.color = drawColor
+        canvas.drawCircle(width / 2f, height / 2f, radius, fill)
+        line.color = Color.WHITE
+        line.strokeWidth = dp(1.5f)
+        canvas.drawCircle(width / 2f, height / 2f, radius + dp(1.5f), line)
     }
 
     private fun checker(canvas: Canvas, l: Float, t: Float, r: Float, b: Float) {
@@ -448,6 +498,24 @@ class EditorView(context: Context) : View(context) {
         drawWarped(canvas, bm, FloatArray(8) { if (it % 2 == 0) sx(c[it]) else sy(c[it]) })
         canvas.restore()
         outline(canvas, floatArrayOf(l, t, r, t, r, b, l, b))
+        // the 8 dots sit on the picture itself, so they move and turn with it
+        outline(canvas, FloatArray(8) { if (it % 2 == 0) sx(c[it]) else sy(c[it]) })
+        for (h in CropHandle.values()) {
+            if (h == CropHandle.MOVE) continue
+            val p = freeDot(c, h)
+            knob(canvas, p[0], p[1], if (h.dx != 0 && h.dy != 0) dp(9f) else dp(6f))
+        }
+    }
+
+    /** Screen position of one dot of the free edit corners [c] (TL, TR, BR, BL). */
+    private fun freeDot(c: FloatArray, h: CropHandle): FloatArray {
+        val u = (h.dx + 1) / 2f
+        val v = (h.dy + 1) / 2f
+        val topX = c[0] + (c[2] - c[0]) * u
+        val topY = c[1] + (c[3] - c[1]) * u
+        val bottomX = c[6] + (c[4] - c[6]) * u
+        val bottomY = c[7] + (c[5] - c[7]) * u
+        return floatArrayOf(sx(topX + (bottomX - topX) * v), sy(topY + (bottomY - topY) * v))
     }
 
     /** The shape being drawn with the finger right now. */
@@ -570,13 +638,18 @@ class EditorView(context: Context) : View(context) {
             var d = turnBefore - oldTurn
             if (d > 180f) d -= 360f
             if (d < -180f) d += 360f
-            freeScale = (freeScale * factor).coerceIn(0.1f, 8f)
+            // both sides grow by the same amount and stop together, so the shape is kept
+            val f = factor.coerceIn(
+                min(1f, MIN_STRETCH / min(stretchX, stretchY)), max(1f, MAX_STRETCH / max(stretchX, stretchY))
+            )
+            stretchX *= f
+            stretchY *= f
             var a = freeAngle + d
             if (a > 180f) a -= 360f
             if (a < -180f) a += 360f
             freeAngle = a
             moveBy((midX - oldX) / scale(), (midY - oldY) / scale())
-            onFreeAngle?.invoke(freeAngle)
+            onFreeChanged?.invoke()
             return
         }
         // keep the point between the fingers in place while zooming
@@ -627,7 +700,7 @@ class EditorView(context: Context) : View(context) {
             }
             Mode.CROP -> downCrop(x, y)
             Mode.DISTORT -> downDistort(x, y)
-            Mode.FREE -> drag = Drag.FREE_MOVE
+            Mode.FREE -> downFree(x, y)
             Mode.DRAW -> downDraw(x, y)
         }
         downX = lastX
@@ -658,6 +731,37 @@ class EditorView(context: Context) : View(context) {
         }
         cropHandle = best ?: CropHandle.MOVE
         drag = if (best != null || (x in l..r && y in t..b)) Drag.CROP else Drag.PAN
+    }
+
+    private fun downFree(x: Float, y: Float) {
+        val c = freeCorners()
+        drag = Drag.FREE_MOVE
+        var bestDistance = dp(28f)
+        for (h in CropHandle.values()) {
+            if (h == CropHandle.MOVE) continue
+            val p = freeDot(c, h)
+            val d = hypot(x - p[0], y - p[1])
+            if (d < bestDistance) {
+                bestDistance = d
+                freeHandle = h
+                drag = Drag.FREE_RESIZE
+            }
+        }
+    }
+
+    private fun resizeFree(x: Float, y: Float) {
+        val bm = bitmap ?: return
+        val halfW = bm.width / 2f
+        val halfH = bm.height / 2f
+        val r = Geometry.resizeTurned(
+            halfW + moveX, halfH + moveY, halfW * stretchX, halfH * stretchY, freeAngle, freeHandle, ix(x), iy(y),
+            halfW * MIN_STRETCH, halfW * MAX_STRETCH, halfH * MIN_STRETCH, halfH * MAX_STRETCH
+        )
+        moveX = r[0] - halfW
+        moveY = r[1] - halfH
+        stretchX = r[2] / halfW
+        stretchY = r[3] / halfH
+        onFreeChanged?.invoke()
     }
 
     private fun downDistort(x: Float, y: Float) {
@@ -790,6 +894,7 @@ class EditorView(context: Context) : View(context) {
                 if (Geometry.isConvex(next, 0.01f)) quad = next
             }
             Drag.FREE_MOVE -> moveBy(dx / scale(), dy / scale())
+            Drag.FREE_RESIZE -> resizeFree(x, y)
             else -> {}
         }
         lastX = x

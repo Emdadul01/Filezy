@@ -96,6 +96,33 @@ object Geometry {
         return out
     }
 
+    /**
+     * Free edit: a dot of the turned rectangle (centre cx, cy, half size halfW x halfH) was dragged to (px, py). The
+     * opposite corner or side stays where it is. [handle] says which dot. Returns [cx, cy, halfW, halfH].
+     */
+    fun resizeTurned(
+        cx: Float, cy: Float, halfW: Float, halfH: Float, degrees: Float, handle: CropHandle, px: Float, py: Float,
+        minHalfW: Float, maxHalfW: Float, minHalfH: Float, maxHalfH: Float
+    ): FloatArray {
+        val local = rotate(px, py, cx, cy, -degrees)
+        var newW = halfW
+        var newH = halfH
+        var shiftX = 0f
+        var shiftY = 0f
+        if (handle.dx != 0) {
+            val anchor = -handle.dx * halfW
+            newW = ((local[0] - cx - anchor) * handle.dx / 2f).coerceIn(minHalfW, maxHalfW)
+            shiftX = anchor + handle.dx * newW
+        }
+        if (handle.dy != 0) {
+            val anchor = -handle.dy * halfH
+            newH = ((local[1] - cy - anchor) * handle.dy / 2f).coerceIn(minHalfH, maxHalfH)
+            shiftY = anchor + handle.dy * newH
+        }
+        val centre = rotate(cx + shiftX, cy + shiftY, cx, cy, degrees)
+        return floatArrayOf(centre[0], centre[1], newW, newH)
+    }
+
     /** Distance from (px, py) to the segment a-b. */
     fun segmentDistance(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
         val dx = bx - ax

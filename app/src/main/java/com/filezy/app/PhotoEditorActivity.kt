@@ -41,7 +41,6 @@ import com.filezy.app.photo.Turn
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -54,6 +53,9 @@ class PhotoEditorActivity : AppCompatActivity() {
         const val EXTRA_SAVED = "saved"
         private const val PREVIEW_SIDE = 1440
         private const val PREVIEW_PIXELS = 2_100_000
+
+        /** Longest side of the quick preview shown while a slider moves. */
+        private const val LIVE_SIDE = 900
     }
 
     private enum class Tool(val title: Int, val icon: Int) {
@@ -79,7 +81,12 @@ class PhotoEditorActivity : AppCompatActivity() {
 
     private var tool: Tool? = null
     private var busy = false
-    private val previewTicket = AtomicInteger()
+    // live preview: one render runs at a time, and only the newest waiting request is kept
+    private var previewEpoch = 0
+    private var previewRunning = false
+    private var previewWaiting: Pair<List<EditOp>, Boolean>? = null
+    private var smallFrom: Bitmap? = null
+    private var small: Bitmap? = null
 
     // state of the open tool
     private val turns = ArrayList<Turn>()
@@ -219,41 +226,85 @@ class PhotoEditorActivity : AppCompatActivity() {
         return scrolling(content)
     }
 
-    private class Slider(val view: View, val bar: SeekBar, val value: TextView)
+    /** One labelled slider with its value and a button that puts it back to [default]. */
+    private inner class Slider(
+        title: CharSequence, private var min: Int, max: Int, private var default: Int, start: Int,
+        private val format: (Int) -> String, private val onRelease: () -> Unit, private val onChange: (Int) -> Unit
+    ) {
+        val view: LinearLayout = row()
+        private val name = label(title, 12f, dim)
+        private val bar = SeekBar(this@PhotoEditorActivity)
+        private val value = label("", 12f)
+        private val reset = ImageView(this@PhotoEditorActivity)
+
+        init {
+            view.setPadding(dp(16), dp(2), dp(8), dp(2))
+            name.gravity = Gravity.START
+            name.maxLines = 1
+            view.addView(name, LinearLayout.LayoutParams(dp(76), ViewGroup.LayoutParams.WRAP_CONTENT))
+            bar.progressTintList = ColorStateList.valueOf(accent)
+            bar.thumbTintList = ColorStateList.valueOf(accent)
+            bar.progressBackgroundTintList = ColorStateList.valueOf(Color.GRAY)
+            view.addView(bar, LinearLayout.LayoutParams(0, dp(40), 1f))
+            value.gravity = Gravity.END
+            view.addView(value, LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.WRAP_CONTENT))
+            reset.setImageResource(R.drawable.ic_refresh)
+            reset.imageTintList = ColorStateList.valueOf(Color.WHITE)
+            reset.scaleType = ImageView.ScaleType.CENTER
+            reset.contentDescription = getString(R.string.pe_reset)
+            reset.setOnClickListener {
+                val current = bar.progress + this.min
+                if (!busy && current != this.default) {
+                    set(this.default)
+                    this.onChange(this.default)
+                    this.onRelease()
+                }
+            }
+            view.addView(reset, LinearLayout.LayoutParams(dp(40), dp(40)))
+            range(min, max, default, start)
+            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    // this@Slider.min, not the value the slider was made with: Adjust moves the range
+                    val v = progress + this@Slider.min
+                    show(v)
+                    if (fromUser) this@Slider.onChange(v)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = this@Slider.onRelease()
+            })
+        }
+
+        private fun show(v: Int) {
+            value.text = format(v)
+            reset.alpha = if (v == default) 0.3f else 1f
+        }
+
+        /** Moves the slider without telling [onChange]. */
+        fun set(v: Int) {
+            bar.progress = v - min
+            show(v)
+        }
+
+        fun range(newMin: Int, newMax: Int, newDefault: Int, v: Int) {
+            min = newMin
+            default = newDefault
+            bar.max = newMax - newMin
+            set(v)
+        }
+
+        fun title(text: CharSequence) {
+            name.text = text
+        }
+    }
 
     private fun slider(
         title: CharSequence, min: Int, max: Int, start: Int,
         format: (Int) -> String = { it.toString() },
+        default: Int = start,
         onRelease: () -> Unit = {},
         onChange: (Int) -> Unit
-    ): Slider {
-        val box = row()
-        box.setPadding(dp(16), dp(2), dp(16), dp(2))
-        val name = label(title, 12f, dim).apply {
-            gravity = Gravity.START
-            maxLines = 1
-        }
-        box.addView(name, LinearLayout.LayoutParams(dp(82), ViewGroup.LayoutParams.WRAP_CONTENT))
-        val bar = SeekBar(this)
-        bar.max = max - min
-        bar.progress = start - min
-        bar.progressTintList = ColorStateList.valueOf(accent)
-        bar.thumbTintList = ColorStateList.valueOf(accent)
-        bar.progressBackgroundTintList = ColorStateList.valueOf(Color.GRAY)
-        box.addView(bar, LinearLayout.LayoutParams(0, dp(40), 1f))
-        val value = label(format(start), 12f).apply { gravity = Gravity.END }
-        box.addView(value, LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT))
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                value.text = format(progress + min)
-                if (fromUser) onChange(progress + min)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = onRelease()
-        })
-        return Slider(box, bar, value)
-    }
+    ): Slider = Slider(title, min, max, default, start, format, onRelease, onChange)
 
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
@@ -294,7 +345,7 @@ class PhotoEditorActivity : AppCompatActivity() {
                 editor.setImage(if (on) base else current)
             } else if ((tool == Tool.ADJUST || tool == Tool.FILTERS) && !params.isIdentity) {
                 if (on) {
-                    previewTicket.incrementAndGet()
+                    stopPreview()
                     editor.setImage(current)
                 } else {
                     preview(listOf(EditOp.Tune(params)))
@@ -374,7 +425,7 @@ class PhotoEditorActivity : AppCompatActivity() {
 
     private fun closeTool() {
         tool = null
-        previewTicket.incrementAndGet()
+        stopPreview()
         editor.setMode(EditorView.Mode.VIEW)
         editor.setImage(current)
         showMainBar()
@@ -401,7 +452,7 @@ class PhotoEditorActivity : AppCompatActivity() {
             return
         }
         val from = current ?: return
-        previewTicket.incrementAndGet()
+        stopPreview()
         setBusy(true)
         worker.execute {
             val result = runOps(from, ops, PREVIEW_PIXELS)
@@ -430,15 +481,51 @@ class PhotoEditorActivity : AppCompatActivity() {
         null
     }
 
-    /** Runs [ops] on the applied picture in the background; only the newest request is shown. */
-    private fun preview(ops: List<EditOp>) {
+    /**
+     * Shows [ops] on the applied picture. [live] = a finger is still on the slider, so a smaller copy is used. Every
+     * finished render is shown, also when a newer value is already waiting: the picture follows the finger.
+     */
+    private fun preview(ops: List<EditOp>, live: Boolean = false) {
+        previewWaiting = ops to live
+        runPreview()
+    }
+
+    private fun runPreview() {
+        if (previewRunning) return
+        val (ops, live) = previewWaiting ?: return
         val from = current ?: return
-        val ticket = previewTicket.incrementAndGet()
+        previewWaiting = null
+        previewRunning = true
+        val epoch = previewEpoch
         worker.execute {
-            if (ticket != previewTicket.get()) return@execute
-            val result = runOps(from, ops, PREVIEW_PIXELS) ?: return@execute
-            ui { if (ticket == previewTicket.get()) editor.setImage(result) }
+            val result = runOps(if (live) smallCopy(from) else from, ops, PREVIEW_PIXELS)
+            ui {
+                previewRunning = false
+                if (epoch == previewEpoch && result != null) editor.setImage(result)
+                runPreview()
+            }
         }
+    }
+
+    /** Forgets waiting and running previews, for when the tool is left. */
+    private fun stopPreview() {
+        previewEpoch++
+        previewWaiting = null
+    }
+
+    /** Worker thread only. */
+    private fun smallCopy(of: Bitmap): Bitmap {
+        small?.let { if (smallFrom === of) return it }
+        val longest = max(of.width, of.height)
+        val made = if (longest <= LIVE_SIDE) {
+            of
+        } else {
+            val k = LIVE_SIDE.toFloat() / longest
+            Bitmap.createScaledBitmap(of, max(1, (of.width * k).toInt()), max(1, (of.height * k).toInt()), true)
+        }
+        smallFrom = of
+        small = made
+        return made
     }
 
     private fun cropPanel() {
@@ -456,7 +543,7 @@ class PhotoEditorActivity : AppCompatActivity() {
     private fun rotatePanel() {
         val angle = slider(getString(R.string.pe_straighten), -45, 45, 0, { "$it°" }) {
             straighten = it.toFloat()
-            previewRotation()
+            editor.tilt = straighten
         }
         panel.addView(angle.view)
         val content = row()
@@ -472,16 +559,14 @@ class PhotoEditorActivity : AppCompatActivity() {
                 // a mirror image leans the other way
                 if (turn == Turn.FLIP_HORIZONTAL || turn == Turn.FLIP_VERTICAL) {
                     straighten = -straighten
-                    angle.bar.progress = straighten.roundToInt() + 45
+                    angle.set(straighten.roundToInt())
+                    editor.tilt = straighten
                 }
-                previewRotation()
+                preview(turns.map<Turn, EditOp> { EditOp.Rotate(it) })
             })
         }
         panel.addView(scrolling(content))
     }
-
-    private fun previewRotation() =
-        preview(turns.map<Turn, EditOp> { EditOp.Rotate(it) } + EditOp.Straighten(straighten))
 
     private fun adjustName(a: Adjust): Int = when (a) {
         Adjust.BRIGHTNESS -> R.string.pe_brightness
@@ -500,11 +585,13 @@ class PhotoEditorActivity : AppCompatActivity() {
     private fun adjustPanel(selected: Adjust) {
         panel.removeAllViews()
         var active = selected
-        val s = slider(getString(adjustName(active)), active.min, 100, params[active]) {
+        val s = slider(
+            getString(adjustName(active)), active.min, 100, params[active], default = 0,
+            onRelease = { preview(listOf(EditOp.Tune(params))) }
+        ) {
             params = params.with(active, it)
-            preview(listOf(EditOp.Tune(params)))
+            preview(listOf(EditOp.Tune(params)), live = true)
         }
-        val title = (s.view as LinearLayout).getChildAt(0) as TextView
         panel.addView(s.view)
         val names = Adjust.values().map { getString(adjustName(it)) } + getString(R.string.pe_reset)
         panel.addView(chips(names, active.ordinal) { i ->
@@ -514,11 +601,8 @@ class PhotoEditorActivity : AppCompatActivity() {
                 adjustPanel(Adjust.BRIGHTNESS)
             } else {
                 active = Adjust.values()[i]
-                title.text = getString(adjustName(active))
-                s.bar.max = 100 - active.min
-                s.bar.progress = params[active] - active.min
-                // the text follows even when the position did not change
-                s.value.text = params[active].toString()
+                s.title(getString(adjustName(active)))
+                s.range(active.min, 100, 0, params[active])
             }
         })
     }
@@ -541,9 +625,12 @@ class PhotoEditorActivity : AppCompatActivity() {
 
     private fun filterPanel() {
         val bm = current ?: return
-        val strength = slider(getString(R.string.pe_strength), 0, 100, params.strength) {
+        val strength = slider(
+            getString(R.string.pe_strength), 0, 100, params.strength, default = 100,
+            onRelease = { preview(listOf(EditOp.Tune(params))) }
+        ) {
             params = params.with(params.filter, it)
-            preview(listOf(EditOp.Tune(params)))
+            preview(listOf(EditOp.Tune(params)), live = true)
         }
         panel.addView(strength.view)
         val content = row()
@@ -566,7 +653,7 @@ class PhotoEditorActivity : AppCompatActivity() {
                 if (!busy) {
                     names.forEachIndexed { j, v -> v.setTextColor(if (i == j) accent else Color.WHITE) }
                     params = params.with(filter, 100)
-                    strength.bar.progress = 100
+                    strength.set(100)
                     preview(listOf(EditOp.Tune(params)))
                 }
             }
@@ -589,12 +676,18 @@ class PhotoEditorActivity : AppCompatActivity() {
     private fun freePanel() {
         panel.addView(label(getString(R.string.pe_free_hint), 11f, dim))
         val angle = slider(getString(R.string.pe_angle), -180, 180, 0, { "$it°" }) { editor.setFree(angle = it.toFloat()) }
-        val width = slider(getString(R.string.pe_width), 20, 200, 100, { "$it%" }) { editor.setFree(sx = it / 100f) }
-        val height = slider(getString(R.string.pe_height), 20, 200, 100, { "$it%" }) { editor.setFree(sy = it / 100f) }
+        val lowest = (EditorView.MIN_STRETCH * 100).roundToInt()
+        val highest = (EditorView.MAX_STRETCH * 100).roundToInt()
+        val width = slider(getString(R.string.pe_width), lowest, highest, 100, { "$it%" }) { editor.setFree(sx = it / 100f) }
+        val height = slider(getString(R.string.pe_height), lowest, highest, 100, { "$it%" }) { editor.setFree(sy = it / 100f) }
         panel.addView(angle.view)
         panel.addView(width.view)
         panel.addView(height.view)
-        editor.onFreeAngle = { angle.bar.progress = it.roundToInt() + 180 }
+        editor.onFreeChanged = {
+            angle.set(editor.freeAngle.roundToInt())
+            width.set((editor.stretchX * 100).roundToInt())
+            height.set((editor.stretchY * 100).roundToInt())
+        }
         editor.setFree(background = 0)
         val colors = intArrayOf(0, Color.WHITE, Color.BLACK)
         val names = listOf(
@@ -612,9 +705,9 @@ class PhotoEditorActivity : AppCompatActivity() {
                     }
                 } else {
                     editor.resetFree()
-                    angle.bar.progress = 180
-                    width.bar.progress = 80
-                    height.bar.progress = 80
+                    angle.set(0)
+                    width.set(100)
+                    height.set(100)
                 }
             }
             views.add(v)
@@ -638,6 +731,8 @@ class PhotoEditorActivity : AppCompatActivity() {
     )
     private var drawExtras: LinearLayout? = null
     private var toolViews: List<TextView> = emptyList()
+    private var sizeSlider: Slider? = null
+    private var sizeShownFor: Shape? = null
 
     private fun drawPanel() {
         val tools = listOf(
@@ -671,13 +766,64 @@ class PhotoEditorActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { setMargins(dp(5), dp(4), dp(5), dp(4)) }
         }
 
-        fun pick(color: Int) {
-            editor.drawColor = color
-            editor.changeSelected { it.copy(color = color) }
+        fun mark(color: Int) {
             dots.forEachIndexed { i, v ->
                 val on = swatches[i] == color
                 (v.background as GradientDrawable).setStroke(dp(if (on) 3 else 1), if (on) accent else Color.GRAY)
             }
+        }
+
+        // hue, saturation and brightness sliders, opened by the Colour button; the drawing changes as they move
+        val hsv = FloatArray(3)
+        val mixer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+
+        fun mix() {
+            val color = Color.HSVToColor(hsv)
+            editor.drawColor = color
+            editor.liveChange { it.copy(color = color) }
+            editor.showBrush = editor.selectedShape() == null
+            mark(color)
+        }
+
+        fun done() {
+            editor.showBrush = false
+            editor.endLiveChange()
+        }
+
+        fun pick(color: Int) {
+            mixer.visibility = View.GONE
+            editor.drawColor = color
+            editor.changeSelected { it.copy(color = color) }
+            mark(color)
+        }
+
+        fun openMixer() {
+            if (mixer.visibility == View.VISIBLE) {
+                mixer.visibility = View.GONE
+                return
+            }
+            Color.colorToHSV(editor.selectedShape()?.color ?: editor.drawColor, hsv)
+            mixer.removeAllViews()
+            mixer.addView(slider(getString(R.string.pe_hue), 0, 360, hsv[0].roundToInt(), onRelease = { done() }) {
+                hsv[0] = it.toFloat()
+                mix()
+            }.view)
+            mixer.addView(
+                slider(getString(R.string.pe_saturation), 0, 100, (hsv[1] * 100).roundToInt(), onRelease = { done() }) {
+                    hsv[1] = it / 100f
+                    mix()
+                }.view
+            )
+            mixer.addView(
+                slider(getString(R.string.pe_brightness), 0, 100, (hsv[2] * 100).roundToInt(), onRelease = { done() }) {
+                    hsv[2] = it / 100f
+                    mix()
+                }.view
+            )
+            mixer.visibility = View.VISIBLE
         }
         for (c in swatches) {
             val v = dot(c)
@@ -685,16 +831,27 @@ class PhotoEditorActivity : AppCompatActivity() {
             dots.add(v)
             colorRow.addView(v)
         }
-        colorRow.addView(chip(getString(R.string.pe_color), false) { askColor { pick(it) } })
+        colorRow.addView(chip(getString(R.string.pe_color), false) { openMixer() })
         panel.addView(scrolling(colorRow))
+        panel.addView(mixer)
 
         val size = slider(
-            getString(R.string.pe_size), 1, 50, (editor.drawWidth * 1000).roundToInt().coerceIn(1, 50),
-            onRelease = { editor.endLiveChange() }
+            getString(R.string.pe_size), 1, 50, sliderSize(editor.drawWidth), default = 8,
+            onRelease = {
+                editor.showBrush = false
+                editor.endLiveChange()
+            }
         ) { v ->
-            editor.drawWidth = v / 1000f
-            editor.liveChange { it.copy(width = v / 1000f) }
+            val w = v / 1000f
+            editor.drawWidth = w
+            editor.liveChange {
+                if (it.type == ShapeType.TEXT) it.withTextSize(Shape.textSizeFor(w)).copy(width = w) else it.copy(width = w)
+            }
+            // with nothing selected the dot shows how thick the next line will be
+            editor.showBrush = editor.selectedShape() == null
         }
+        sizeSlider = size
+        sizeShownFor = null
         panel.addView(size.view)
 
         val content = row()
@@ -720,6 +877,16 @@ class PhotoEditorActivity : AppCompatActivity() {
             v.compoundDrawables[1]?.setTint(if (on) accent else Color.WHITE)
         }
         val s = editor.selectedShape()
+        // the size slider shows the selected shape's own size
+        if (s !== sizeShownFor) {
+            sizeShownFor = s
+            val w = when {
+                s == null -> editor.drawWidth
+                s.type == ShapeType.TEXT -> Shape.widthForTextSize(s.textSize())
+                else -> s.width
+            }
+            sizeSlider?.set(sliderSize(w))
+        }
         val fillable = s?.type?.fillable ?: (editor.drawTool.shape?.fillable == true)
         val filled = s?.filled ?: editor.drawFilled
         val state = "$fillable $filled ${s?.type}"
@@ -743,6 +910,8 @@ class PhotoEditorActivity : AppCompatActivity() {
         // keeps the row from jumping when it has no buttons
         if (extras.childCount == 0) extras.addView(chip(" ", false) {}.apply { visibility = View.INVISIBLE })
     }
+
+    private fun sliderSize(width: Float) = (width * 1000).roundToInt().coerceIn(1, 50)
 
     private val drawToolOrder = listOf(
         EditorView.DrawTool.SELECT, EditorView.DrawTool.PEN, EditorView.DrawTool.MARKER, EditorView.DrawTool.ARROW,
@@ -772,17 +941,13 @@ class PhotoEditorActivity : AppCompatActivity() {
                 val lines = words.split('\n')
                 val longSide = max(bm.width, bm.height).toFloat()
                 val oldBox = old?.bounds()
-                var size = if (old != null && oldBox != null) {
-                    oldBox.h / old.text.split('\n').size / Renderer.LINE_HEIGHT
-                } else {
-                    0.035f + editor.drawWidth * 2f
-                }
+                var size = old?.textSize() ?: Shape.textSizeFor(editor.drawWidth)
                 val paint = Renderer.textPaint(100f, Color.WHITE)
                 val widest = lines.maxOf { paint.measureText(it) } / 100f
                 // long lines shrink so that they start inside the picture
                 if (old == null) size = min(size, bm.width / longSide * 0.9f / max(widest, 0.01f))
                 val w = widest * size
-                val h = lines.size * size * Renderer.LINE_HEIGHT
+                val h = lines.size * size * Shape.LINE_HEIGHT
                 val cx = oldBox?.cx ?: x
                 val cy = oldBox?.cy ?: y
                 val points = floatArrayOf(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
@@ -792,37 +957,6 @@ class PhotoEditorActivity : AppCompatActivity() {
                     editor.addShape(Shape(ShapeType.TEXT, points, editor.drawColor, editor.drawWidth, text = words))
                 }
             }
-            .show()
-    }
-
-    private fun askColor(done: (Int) -> Unit) {
-        val hsv = FloatArray(3)
-        Color.colorToHSV(editor.drawColor, hsv)
-        val sample = View(this)
-        fun show() = sample.setBackgroundColor(Color.HSVToColor(hsv))
-        show()
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(24, 24, 27))
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        box.addView(sample, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
-            setMargins(dp(16), dp(4), dp(16), dp(8))
-        })
-        box.addView(slider(getString(R.string.pe_hue), 0, 360, hsv[0].roundToInt()) { hsv[0] = it.toFloat(); show() }.view)
-        box.addView(slider(getString(R.string.pe_saturation), 0, 100, (hsv[1] * 100).roundToInt()) {
-            hsv[1] = it / 100f
-            show()
-        }.view)
-        box.addView(slider(getString(R.string.pe_brightness), 0, 100, (hsv[2] * 100).roundToInt()) {
-            hsv[2] = it / 100f
-            show()
-        }.view)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.pe_color)
-            .setView(box)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ -> done(Color.HSVToColor(hsv)) }
             .show()
     }
 
