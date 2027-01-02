@@ -10,13 +10,18 @@ import kotlin.concurrent.thread
 
 class TrashActivity : PlainActivity() {
     private lateinit var list: ListView
+    private lateinit var empty: android.widget.TextView
     private var boxes = listOf<Pair<File, File>>() // folder to original path
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Recycle bin (tap an item)"
+        title = "Recycle bin"
         list = ListView(this)
+        list.divider = null
         content.addView(list)
+        empty = android.widget.TextView(this).apply { text = "Recycle bin is empty"; gravity = android.view.Gravity.CENTER }
+        content.addView(empty)
+        list.emptyView = empty
         list.setOnItemClickListener { _, _, i, _ ->
             val (box, old) = boxes[i]
             MaterialAlertDialogBuilder(this).setTitle(old.name).setMessage(old.path)
@@ -42,7 +47,28 @@ class TrashActivity : PlainActivity() {
             val info = File(it.path + ".path")
             if (info.exists()) it to File(info.readText()) else null
         }
-        list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, boxes.map { it.second.name })
+        supportActionBar?.subtitle = "${boxes.size} items"
+        val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT)
+        val entries = boxes.map { (box, old) ->
+            val f = File(box, old.name)
+            val count = if (f.isDirectory) f.list()?.size ?: 0 else -1
+            FileEntry(f.path, old.name, f.isDirectory, f.length(), f.lastModified(), count = count)
+        }
+        list.adapter = object : ArrayAdapter<FileEntry>(this, R.layout.item_file, R.id.name, entries) {
+            override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View {
+                val row = super.getView(position, convertView, parent)
+                val e = entries[position]
+                row.findViewById<android.widget.TextView>(R.id.name).text = e.name
+                row.findViewById<android.widget.TextView>(R.id.info).text =
+                    if (e.isDir) "${e.count} items" else android.text.format.Formatter.formatShortFileSize(context, e.size)
+                row.findViewById<android.widget.TextView>(R.id.date).text = date.format(java.util.Date(e.modified))
+                val icon = row.findViewById<android.widget.ImageView>(R.id.icon)
+                icon.isClickable = false
+                icon.isFocusable = false
+                FileIcons.bind(icon, e, prefs)
+                return row
+            }
+        }
     }
 
     private fun restore(box: File, old: File) = thread {

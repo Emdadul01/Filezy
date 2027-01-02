@@ -1,4 +1,6 @@
 # Changes (v1.6)
+- New: long-press a .sh file to run it (or run as root), and an APK to sign it.
+- New: icons for Recycle bin, FTP / SFTP and PDF tools; the recycle bin shows files with their icons.
 - New: FTP / SFTP client (Tools).
 - New: PDF tools: merge, extract pages, images to PDF, PDF to images, add or remove password.
 - New: recycle bin (Tools > Recycle bin).

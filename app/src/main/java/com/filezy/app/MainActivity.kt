@@ -1507,6 +1507,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (single && !first.isDir) {
+            val ext = first.ext.lowercase()
+            val at = minOf(1, actions.size)
+            if (ext == "sh") {
+                actions.add(at, SheetAction(R.drawable.ic_open, "Run") { runScript(first, false) })
+                actions.add(at + 1, SheetAction(R.drawable.ic_open, "Run as root") { runScript(first, true) })
+            }
+            if (ext == "apk") actions.add(at, SheetAction(R.drawable.ic_check_circle, "Sign APK") { signApk(first) })
             if (ApkInstaller.isBundle(first.name)) {
                 actions.add(0, SheetAction(R.drawable.ic_open, getString(R.string.install)) { installBundle(first.file) })
             }
@@ -2208,22 +2215,26 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this).setTitle(e.name).setItems(options) { _, i ->
             when {
                 options[i].startsWith("Open") -> openEntryDefault(e)
-                ext == "sh" -> startActivity(
-                    Intent(this, ScriptActivity::class.java).putExtra("path", e.path).putExtra("root", i == 1)
-                )
-                else -> {
-                    toast("Signing...")
-                    thread {
-                        val r = runCatching { ApkSign.sign(e.file) }
-                        runOnUiThread {
-                            val msg = r.fold({ "Saved " + it.name }, { "Sign failed: " + it.message })
-                            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
-                            refresh()
-                        }
-                    }
-                }
+                ext == "sh" -> runScript(e, i == 1)
+                else -> signApk(e)
             }
         }.show()
+    }
+
+    private fun runScript(e: FileEntry, root: Boolean) {
+        startActivity(Intent(this, ScriptActivity::class.java).putExtra("path", e.path).putExtra("root", root))
+    }
+
+    private fun signApk(e: FileEntry) {
+        toast("Signing...")
+        thread {
+            val r = runCatching { ApkSign.sign(e.file) }
+            runOnUiThread {
+                val msg = r.fold({ "Saved " + it.name }, { "Sign failed: " + it.message })
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                refresh()
+            }
+        }
     }
 
     private fun openEntryDefault(e: FileEntry) {

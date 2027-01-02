@@ -15,7 +15,7 @@ android {
         // CI, Build Filezy and Make Release, so any newer build installs over an older one. Fallbacks are for local builds.
         versionCode = System.getenv("FILEZY_VERSION_CODE")?.toIntOrNull()
             ?: (System.currentTimeMillis() / 60000L).toInt()
-        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.6-dev2"
+        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.6-dev3"
         // real phones only: leaving out the x86 emulator libraries keeps the APK much smaller
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
