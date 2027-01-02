@@ -1,0 +1,950 @@
+package com.filezy.app
+
+import android.annotation.SuppressLint
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.SurfaceTexture
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.media.audiofx.LoudnessEnhancer
+import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.OpenableColumns
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.filezy.app.photo.Adjust
+import com.filezy.app.photo.ColorParams
+import com.filezy.app.photo.Filter
+import com.filezy.app.video.Exporter
+import com.filezy.app.video.Preview
+import com.filezy.app.video.Ratio
+import com.filezy.app.video.TextArt
+import com.filezy.app.video.TextLayer
+import com.filezy.app.video.TrimBar
+import com.filezy.app.video.VideoEdit
+import com.filezy.app.video.VideoInfo
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.io.File
+import kotlin.concurrent.thread
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Video editor: cut, speed, volume, reverse, extract audio, add sound, text, ratio, adjust and filters. */
+class VideoEditorActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_PATH = "path"
+    }
+
+    private enum class Tool(val title: Int, val icon: Int) {
+        CUT(R.string.ve_cut, R.drawable.ic_cut),
+        SPEED(R.string.ve_speed, R.drawable.ic_clock),
+        VOLUME(R.string.ve_volume, R.drawable.ic_audio),
+        REVERSE(R.string.ve_reverse, R.drawable.ic_pe_flip_h),
+        EXTRACT(R.string.ve_extract, R.drawable.ic_unarchive),
+        SOUND(R.string.ve_sound, R.drawable.ic_add),
+        TEXT(R.string.ve_text, R.drawable.ic_pe_text),
+        RATIO(R.string.ve_ratio, R.drawable.ic_pe_crop),
+        ADJUST(R.string.pe_adjust, R.drawable.ic_pe_adjust),
+        FILTERS(R.string.pe_filters, R.drawable.ic_pe_filters)
+    }
+
+    private lateinit var source: File
+    private lateinit var info: VideoInfo
+    private var tool = Tool.CUT
+
+    // the edit
+    private var startMs = 0L
+    private var endMs = 0L
+    private var removeSelection = false
+    private var speed = 1f
+    private var volume = 100
+    private var reverse = false
+    private var sound: File? = null
+    private var soundName = ""
+    private var soundVolume = 100
+    private var soundLoop = true
+    private val texts = ArrayList<TextLayer>()
+    private var selectedText = -1
+    private var ratio = Ratio.ORIGINAL
+    private var fill = true
+    private var color = ColorParams()
+    private var changed = false
+
+    // preview
+    private var preview: Preview? = null
+    private var player: MediaPlayer? = null
+    private var music: MediaPlayer? = null
+    private var enhancer: LoudnessEnhancer? = null
+    private var ready = false
+    private var playing = false
+    private var position = 0L
+    private val ticker = Handler(Looper.getMainLooper())
+    private var poll: Runnable? = null
+
+    private lateinit var texture: TextureView
+    private lateinit var playIcon: TextView
+    private lateinit var timeLabel: TextView
+    private lateinit var trim: TrimBar
+    private lateinit var panel: LinearLayout
+    private lateinit var toolRow: LinearLayout
+
+    private val accent by lazy { ContextCompat.getColor(this, R.color.fz_accent) }
+    private val dim = Color.rgb(150, 152, 158)
+    private val chipColor = Color.rgb(38, 39, 43)
+
+    private val pickSound = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) importSound(uri)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val path = intent.getStringExtra(EXTRA_PATH)
+        val read = path?.let { runCatching { VideoInfo.read(it) }.getOrNull() }
+        if (path == null || read == null) {
+            Toast.makeText(this, R.string.ve_open_failed, Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        source = File(path)
+        info = read
+        endMs = info.durationMs
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // picked sounds of earlier sessions
+        cacheDir.listFiles()?.forEach {
+            if (it.name.startsWith("ve-sound-") && System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.delete()
+        }
+        buildScreen()
+        showTool(Tool.CUT)
+        loadPictures()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = goBack()
+        })
+    }
+
+    override fun onPause() {
+        super.onPause()
+        pause()
+    }
+
+    override fun onDestroy() {
+        ticker.removeCallbacksAndMessages(null)
+        releasePlayers()
+        super.onDestroy()
+    }
+
+    private fun goBack() {
+        if (!changed) {
+            finish()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setMessage(R.string.ve_discard)
+            .setPositiveButton(R.string.ve_discard_ok) { _, _ -> finish() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // ---------------------------------------------------------------- screen
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
+
+    private fun row(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    private fun scrolling(content: LinearLayout): HorizontalScrollView = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        isFillViewport = true
+        content.gravity = Gravity.CENTER
+        content.setPadding(dp(8), 0, dp(8), 0)
+        addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun label(text: CharSequence, size: Float = 13f, textColor: Int = Color.WHITE): TextView = TextView(this).apply {
+        this.text = text
+        textSize = size
+        setTextColor(textColor)
+        gravity = Gravity.CENTER
+    }
+
+    private fun rounded(fillColor: Int): GradientDrawable = GradientDrawable().apply {
+        setColor(fillColor)
+        cornerRadius = dp(18).toFloat()
+    }
+
+    private fun chip(text: CharSequence, selected: Boolean, action: () -> Unit): TextView = label(text).apply {
+        background = rounded(if (selected) accent else chipColor)
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+        setOnClickListener { action() }
+    }
+
+    private fun chips(vararg items: TextView) {
+        val content = row()
+        items.forEach { content.addView(it) }
+        panel.addView(scrolling(content))
+    }
+
+    private fun slider(title: Int, low: Int, high: Int, start: Int, unit: String, onChange: (Int) -> Unit) {
+        val line = row()
+        line.setPadding(dp(16), dp(2), dp(12), dp(2))
+        val name = label(getString(title), 12f, dim)
+        name.gravity = Gravity.START
+        name.maxLines = 1
+        line.addView(name, LinearLayout.LayoutParams(dp(76), ViewGroup.LayoutParams.WRAP_CONTENT))
+        val value = label("$start$unit", 12f)
+        val bar = SeekBar(this)
+        bar.max = high - low
+        bar.progress = start - low
+        bar.progressTintList = ColorStateList.valueOf(accent)
+        bar.thumbTintList = ColorStateList.valueOf(accent)
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                value.text = "${progress + low}$unit"
+                if (fromUser) {
+                    changed = true
+                    onChange(progress + low)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        line.addView(bar, LinearLayout.LayoutParams(0, dp(40), 1f))
+        line.addView(value, LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(line)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+        }
+        val top = row()
+        val close = ImageView(this).apply {
+            setImageResource(R.drawable.ic_pe_close)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            contentDescription = getString(R.string.cancel)
+            scaleType = ImageView.ScaleType.CENTER
+            setOnClickListener { goBack() }
+        }
+        top.addView(close, LinearLayout.LayoutParams(dp(52), dp(52)))
+        top.addView(label(getString(R.string.ve_title), 16f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(chip(getString(R.string.ve_export), true) { askExport() })
+        top.setPadding(0, 0, dp(8), 0)
+        root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
+
+        val stage = FrameLayout(this)
+        texture = TextureView(this)
+        stage.addView(texture, FrameLayout.LayoutParams(-1, -1))
+        playIcon = label("▶", 24f)
+        playIcon.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(130, 0, 0, 0))
+        }
+        stage.addView(playIcon, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER))
+        root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+        texture.surfaceTextureListener = surfaceListener
+        texture.setOnTouchListener { _, event ->
+            if (tool == Tool.TEXT && selectedText >= 0) {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
+                    moveText(event.x, event.y)
+                }
+            } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                if (playing) pause() else play()
+            }
+            true
+        }
+        playIcon.setOnClickListener { play() }
+
+        timeLabel = label("", 12f, dim)
+        timeLabel.setPadding(0, dp(4), 0, dp(4))
+        root.addView(timeLabel)
+        trim = TrimBar(this, accent)
+        trim.duration = info.durationMs
+        trim.end = info.durationMs
+        trim.onRange = { moved ->
+            changed = true
+            startMs = trim.start
+            endMs = trim.end
+            pause()
+            seek(moved)
+            updateTime()
+        }
+        trim.onSeek = {
+            pause()
+            seek(it)
+            updateTime()
+        }
+        root.addView(trim, LinearLayout.LayoutParams(-1, dp(52)).apply { setMargins(dp(10), 0, dp(10), dp(4)) })
+
+        panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            minimumHeight = dp(108)
+            gravity = Gravity.CENTER
+        }
+        root.addView(panel, LinearLayout.LayoutParams(-1, -2))
+        toolRow = row()
+        root.addView(scrolling(toolRow))
+        setContentView(root)
+        updateTime()
+    }
+
+    private fun showTool(t: Tool) {
+        tool = t
+        toolRow.removeAllViews()
+        for (item in Tool.values()) {
+            val tint = if (item == t) accent else Color.WHITE
+            val button = label(getString(item.title), 11f, tint)
+            val icon = ContextCompat.getDrawable(this, item.icon)!!.mutate()
+            icon.setTint(tint)
+            icon.setBounds(0, 0, dp(24), dp(24))
+            button.setCompoundDrawables(null, icon, null, null)
+            button.compoundDrawablePadding = dp(4)
+            button.maxLines = 1
+            button.minWidth = dp(68)
+            button.setPadding(dp(6), dp(8), dp(6), dp(8))
+            button.setOnClickListener {
+                val x = (toolRow.parent as HorizontalScrollView).scrollX
+                showTool(item)
+                (toolRow.parent as HorizontalScrollView).post { (toolRow.parent as HorizontalScrollView).scrollX = x }
+            }
+            toolRow.addView(button)
+        }
+        showPanel()
+    }
+
+    private fun showPanel() {
+        panel.removeAllViews()
+        when (tool) {
+            Tool.CUT -> chips(
+                chip(getString(R.string.ve_keep), !removeSelection) { setRemove(false) },
+                chip(getString(R.string.ve_remove), removeSelection) { setRemove(true) },
+                chip(getString(R.string.pe_reset), false) {
+                    startMs = 0
+                    endMs = info.durationMs
+                    trim.start = 0
+                    trim.end = info.durationMs
+                    setRemove(false)
+                }
+            )
+            Tool.SPEED -> {
+                val values = floatArrayOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
+                val items = values.map { v ->
+                    chip(v.toString().removeSuffix(".0") + "x", v == speed) {
+                        speed = v
+                        changed = true
+                        if (playing) {
+                            pause()
+                            play()
+                        }
+                        updateTime()
+                        showPanel()
+                    }
+                }
+                chips(*items.toTypedArray())
+            }
+            Tool.VOLUME -> {
+                slider(R.string.ve_volume, 0, 200, volume, "%") {
+                    volume = it
+                    applyVolume()
+                }
+                chips(chip(getString(R.string.ve_mute), volume == 0) {
+                    volume = if (volume == 0) 100 else 0
+                    changed = true
+                    applyVolume()
+                    showPanel()
+                })
+            }
+            Tool.REVERSE -> {
+                chips(chip(getString(if (reverse) R.string.ve_reverse_on else R.string.ve_reverse_off), reverse) {
+                    reverse = !reverse
+                    changed = true
+                    showPanel()
+                })
+                panel.addView(label(getString(R.string.ve_reverse_hint), 11f, dim))
+            }
+            Tool.EXTRACT -> {
+                panel.addView(label(getString(R.string.ve_extract_hint), 11f, dim))
+                chips(chip(getString(R.string.ve_save_audio), true) { save(source.nameWithoutExtension + "_audio", "m4a", 1920) })
+            }
+            Tool.SOUND -> soundPanel()
+            Tool.TEXT -> textPanel()
+            Tool.RATIO -> {
+                val names = listOf(getString(R.string.pe_ratio_original), "16:9", "9:16", "1:1", "4:5", "4:3")
+                val items = Ratio.values().mapIndexed { i, r ->
+                    chip(names[i], r == ratio) {
+                        ratio = r
+                        changed = true
+                        updateShape()
+                        showPanel()
+                    }
+                }
+                chips(*items.toTypedArray())
+                chips(
+                    chip(getString(R.string.ve_fill), fill) { setFill(true) },
+                    chip(getString(R.string.ve_fit), !fill) { setFill(false) }
+                )
+            }
+            Tool.ADJUST -> adjustPanel(Adjust.BRIGHTNESS)
+            Tool.FILTERS -> filterPanel()
+        }
+    }
+
+    private fun setRemove(value: Boolean) {
+        removeSelection = value
+        changed = true
+        trim.removeMode = value
+        trim.invalidate()
+        updateTime()
+        showPanel()
+    }
+
+    private fun setFill(value: Boolean) {
+        fill = value
+        changed = true
+        updateShape()
+        showPanel()
+    }
+
+    private fun adjustPanel(active: Adjust) {
+        panel.removeAllViews()
+        val names = listOf(
+            R.string.pe_brightness, R.string.pe_contrast, R.string.pe_saturation, R.string.pe_exposure,
+            R.string.pe_highlights, R.string.pe_shadows, R.string.pe_warmth, R.string.pe_tint,
+            R.string.pe_sharpen, R.string.pe_fade, R.string.pe_vignette
+        )
+        slider(names[active.ordinal], active.min, 100, color[active], "") {
+            color = color.with(active, it)
+            preview?.setColor(color)
+        }
+        val items = Adjust.values().map { a -> chip(getString(names[a.ordinal]), a == active) { adjustPanel(a) } }
+        val reset = chip(getString(R.string.pe_reset), false) {
+            color = ColorParams().with(color.filter, color.strength)
+            preview?.setColor(color)
+            adjustPanel(Adjust.BRIGHTNESS)
+        }
+        chips(*(items + reset).toTypedArray())
+    }
+
+    private fun filterPanel() {
+        val names = listOf(
+            R.string.pe_f_none, R.string.pe_f_vivid, R.string.pe_f_chrome, R.string.pe_f_warm, R.string.pe_f_cool,
+            R.string.pe_f_mono, R.string.pe_f_noir, R.string.pe_f_sepia, R.string.pe_f_vintage, R.string.pe_f_faded,
+            R.string.pe_f_drama, R.string.pe_f_teal_orange, R.string.pe_f_invert
+        )
+        slider(R.string.pe_strength, 0, 100, color.strength, "") {
+            color = color.with(color.filter, it)
+            preview?.setColor(color)
+        }
+        val views = ArrayList<TextView>()
+        Filter.values().forEachIndexed { i, filter ->
+            views.add(chip(getString(names[i]), filter == color.filter) {
+                color = color.with(filter, 100)
+                changed = true
+                preview?.setColor(color)
+                views.forEachIndexed { j, v -> v.background = rounded(if (i == j) accent else chipColor) }
+                (panel.getChildAt(0) as LinearLayout).let { line -> (line.getChildAt(1) as SeekBar).progress = 100 }
+            })
+        }
+        chips(*views.toTypedArray())
+    }
+
+    private fun soundPanel() {
+        val choose = chip(getString(R.string.ve_choose_audio), sound == null) { pickSound.launch("audio/*") }
+        if (sound == null) {
+            chips(choose)
+            return
+        }
+        panel.addView(label(soundName, 12f, dim).apply { maxLines = 1 })
+        slider(R.string.ve_music, 0, 200, soundVolume, "%") {
+            soundVolume = it
+            applyVolume()
+        }
+        chips(
+            choose,
+            chip(getString(R.string.ve_loop), soundLoop) {
+                soundLoop = !soundLoop
+                music?.isLooping = soundLoop
+                showPanel()
+            },
+            chip(getString(R.string.ve_remove_sound), false) {
+                sound = null
+                music?.release()
+                music = null
+                showPanel()
+            }
+        )
+    }
+
+    private fun importSound(uri: Uri) {
+        var name = "audio"
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) name = it.getString(0) ?: name
+            }
+        }
+        // a private copy, so the export can still read it after this screen is closed
+        val copy = File(cacheDir, "ve-sound-" + System.currentTimeMillis())
+        thread {
+            val ok = runCatching {
+                contentResolver.openInputStream(uri)!!.use { input -> copy.outputStream().use { input.copyTo(it) } }
+            }.isSuccess
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (ok) {
+                    sound = copy
+                    soundName = name
+                    changed = true
+                    prepareMusic()
+                    if (tool == Tool.SOUND) showPanel()
+                } else {
+                    Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- text
+
+    private fun textPanel() {
+        val items = arrayListOf(chip(getString(R.string.ve_add_text), false) { askText(-1) })
+        texts.forEachIndexed { i, t ->
+            items.add(chip(t.text.replace('\n', ' ').take(12), i == selectedText) {
+                selectedText = i
+                showPanel()
+            })
+        }
+        chips(*items.toTypedArray())
+        val current = texts.getOrNull(selectedText) ?: return
+        val colors = intArrayOf(
+            Color.WHITE, Color.BLACK, Color.rgb(229, 30, 55), Color.rgb(255, 204, 0), Color.rgb(52, 199, 89),
+            Color.rgb(0, 190, 210), Color.rgb(47, 98, 217), Color.rgb(175, 82, 222)
+        )
+        val dots = row()
+        for (c in colors) {
+            val dot = View(this)
+            dot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c)
+                setStroke(dp(if (c == current.color) 3 else 1), if (c == current.color) accent else Color.GRAY)
+            }
+            dot.setOnClickListener {
+                changeText { it.copy(color = c) }
+                showPanel()
+            }
+            dots.addView(dot, LinearLayout.LayoutParams(dp(30), dp(30)).apply { setMargins(dp(5), dp(4), dp(5), dp(4)) })
+        }
+        panel.addView(scrolling(dots))
+        slider(R.string.pe_size, 3, 25, (current.size * 100).roundToInt(), "") { v -> changeText { it.copy(size = v / 100f) } }
+        chips(
+            chip(getString(R.string.ve_edit_text), false) { askText(selectedText) },
+            chip(getString(R.string.ve_background_box), current.background) {
+                changeText { it.copy(background = !it.background) }
+                showPanel()
+            },
+            chip(getString(R.string.ve_delete), false) {
+                texts.removeAt(selectedText)
+                selectedText = texts.size - 1
+                updateShape()
+                showPanel()
+            }
+        )
+        panel.addView(label(getString(R.string.ve_text_hint), 11f, dim))
+    }
+
+    private fun askText(index: Int) {
+        val input = EditText(this)
+        input.setText(texts.getOrNull(index)?.text ?: "")
+        val box = FrameLayout(this)
+        box.setPadding(dp(20), dp(10), dp(20), 0)
+        box.addView(input)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ve_text)
+            .setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.isNotEmpty()) {
+                    if (index in texts.indices) {
+                        texts[index] = texts[index].copy(text = text)
+                    } else {
+                        texts.add(TextLayer(text))
+                        selectedText = texts.size - 1
+                    }
+                    changed = true
+                    updateShape()
+                    showPanel()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun changeText(change: (TextLayer) -> TextLayer) {
+        val t = texts.getOrNull(selectedText) ?: return
+        texts[selectedText] = change(t)
+        changed = true
+        updateShape()
+    }
+
+    /** Finger position on the preview to a place on the output picture. */
+    private fun moveText(x: Float, y: Float) {
+        val aspect = canvasAspect()
+        var w = texture.width.toFloat()
+        var h = w / aspect
+        if (h > texture.height) {
+            h = texture.height.toFloat()
+            w = h * aspect
+        }
+        val tx = ((x - (texture.width - w) / 2f) / w).coerceIn(0f, 1f)
+        val ty = ((y - (texture.height - h) / 2f) / h).coerceIn(0f, 1f)
+        changeText { it.copy(x = tx, y = ty) }
+    }
+
+    // ---------------------------------------------------------------- preview
+
+    private fun edit(maxSide: Int = 1920) = VideoEdit(
+        startMs, endMs, removeSelection, speed, volume, reverse, sound, soundVolume, soundLoop,
+        texts.toList(), ratio, fill, color, maxSide
+    )
+
+    private fun canvasAspect(): Float {
+        val size = edit().canvas(info.shownWidth, info.shownHeight)
+        return size.first.toFloat() / size.second
+    }
+
+    /** Ratio, crop and text. */
+    private fun updateShape() {
+        val size = edit(960).canvas(info.shownWidth, info.shownHeight)
+        preview?.setShape(canvasAspect(), fill, TextArt.draw(texts, size.first, size.second))
+    }
+
+    private val surfaceListener = object : TextureView.SurfaceTextureListener {
+        override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+            preview = Preview(surface, width, height, info.shownWidth, info.shownHeight) { preparePlayer(it) }
+            preview?.setColor(color)
+            updateShape()
+        }
+
+        override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+            preview?.resize(width, height)
+        }
+
+        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+            releasePlayers()
+            return false // Preview releases it after OpenGL is done with it
+        }
+
+        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+    }
+
+    private fun preparePlayer(surface: Surface) {
+        val p = MediaPlayer()
+        player = p
+        try {
+            p.setDataSource(source.path)
+            p.setSurface(surface)
+            p.setOnPreparedListener {
+                ready = true
+                applyVolume()
+                seek(if (position > 0) position else startMs)
+                prepareMusic()
+            }
+            p.setOnCompletionListener {
+                if (playing) {
+                    seek(if (removeSelection && startMs <= 50) endMs else if (removeSelection) 0L else startMs)
+                    p.start()
+                    syncMusic()
+                }
+            }
+            p.prepareAsync()
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.ve_open_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun prepareMusic() {
+        music?.release()
+        music = null
+        val file = sound ?: return
+        music = runCatching {
+            MediaPlayer().apply {
+                setDataSource(file.path)
+                prepare()
+                isLooping = soundLoop
+            }
+        }.getOrNull()
+        applyVolume()
+        if (playing) syncMusic()
+    }
+
+    private fun releasePlayers() {
+        pause()
+        ready = false
+        enhancer?.release()
+        enhancer = null
+        player?.release()
+        player = null
+        music?.release()
+        music = null
+        preview?.release()
+        preview = null
+    }
+
+    private fun applyVolume() {
+        val v = volume / 100f
+        player?.setVolume(min(v, 1f), min(v, 1f))
+        val m = min(soundVolume / 100f, 1f)
+        music?.setVolume(m, m)
+        val id = player?.audioSessionId ?: return
+        // above 100 % the player needs an effect
+        runCatching {
+            if (v > 1f) {
+                val e = enhancer ?: LoudnessEnhancer(id).also { enhancer = it }
+                e.setTargetGain((2000 * log10(v)).toInt())
+                e.setEnabled(true)
+            } else {
+                enhancer?.setEnabled(false)
+            }
+        }
+    }
+
+    private fun play() {
+        val p = player ?: return
+        if (!ready) return
+        val outside = if (removeSelection) position in startMs until endMs else position < startMs || position >= endMs - 50
+        if (outside || position >= info.durationMs - 50) {
+            seek(if (!removeSelection) startMs else if (position >= info.durationMs - 50) 0L else endMs)
+        }
+        playing = true
+        playIcon.visibility = View.GONE
+        runCatching {
+            p.start()
+            p.playbackParams = PlaybackParams().setSpeed(speed)
+        }
+        syncMusic()
+        ticker.post(tick)
+    }
+
+    private fun pause() {
+        playing = false
+        ticker.removeCallbacks(tick)
+        if (ready) {
+            runCatching { player?.pause() }
+            runCatching { music?.pause() }
+        }
+        if (::playIcon.isInitialized) playIcon.visibility = View.VISIBLE
+    }
+
+    private val tick: Runnable = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (!playing) return
+            position = p.currentPosition.toLong()
+            if (removeSelection) {
+                if (position >= startMs && position < endMs - 100) {
+                    seek(if (endMs >= info.durationMs - 50) 0L else endMs)
+                    syncMusic()
+                }
+            } else if (position >= endMs || position < startMs - 500) {
+                seek(startMs)
+                syncMusic()
+            }
+            trim.position = position
+            updateTime()
+            ticker.postDelayed(this, 40)
+        }
+    }
+
+    private fun seek(ms: Long) {
+        position = ms
+        trim.position = ms
+        if (ready) player?.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
+    }
+
+    /** Where source time [ms] lands in the finished video. */
+    private fun outputTime(ms: Long): Long {
+        val kept = if (!removeSelection) ms - startMs else min(ms, startMs) + max(0L, ms - endMs)
+        return (max(0L, kept) / speed).toLong()
+    }
+
+    private fun syncMusic() {
+        val m = music ?: return
+        val length = m.duration
+        if (length <= 0) return
+        var at = outputTime(position)
+        if (soundLoop) at %= length
+        if (at >= length) {
+            m.pause()
+            return
+        }
+        m.seekTo(at.toInt())
+        if (playing) m.start()
+    }
+
+    private fun clock(ms: Long): String {
+        val s = ms / 1000
+        return "%d:%02d.%d".format(s / 60, s % 60, ms % 1000 / 100)
+    }
+
+    private fun updateTime() {
+        val total = edit().ranges(info.durationMs).sumOf { (it[1] - it[0]) / 1000 }
+        timeLabel.text = getString(R.string.ve_length, clock(position), clock(info.durationMs), clock((total / speed).toLong()))
+    }
+
+    private fun loadPictures() {
+        val path = source.path
+        val height = dp(52)
+        val duration = info.durationMs
+        thread {
+            val mmr = MediaMetadataRetriever()
+            runCatching {
+                mmr.setDataSource(path)
+                for (i in 0 until 10) {
+                    if (isDestroyed) break
+                    val frame = mmr.getFrameAtTime(duration * 1000 * i / 10, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: continue
+                    val width = max(1, frame.width * height / frame.height)
+                    val small = Bitmap.createScaledBitmap(frame, width, height, true)
+                    runOnUiThread {
+                        trim.pictures.add(small)
+                        trim.invalidate()
+                    }
+                }
+            }
+            runCatching { mmr.release() }
+        }
+    }
+
+    // ---------------------------------------------------------------- export
+
+    private fun askExport() {
+        if (edit().ranges(info.durationMs).isEmpty()) {
+            Toast.makeText(this, R.string.ve_nothing, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), 0)
+        }
+        val input = EditText(this)
+        input.setSingleLine()
+        input.setText(source.nameWithoutExtension + "_edit")
+        box.addView(input)
+        val sides = intArrayOf(1920, 1280, 854)
+        val group = RadioGroup(this)
+        group.orientation = LinearLayout.HORIZONTAL
+        listOf("1080p", "720p", "480p").forEachIndexed { i, name ->
+            val b = RadioButton(this)
+            b.text = name
+            b.id = i + 1
+            group.addView(b)
+        }
+        group.check(1)
+        box.addView(group)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ve_export)
+            .setView(box)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val name = input.text.toString().trim().replace('/', '_').ifEmpty { "video_edit" }
+                save(name, "mp4", sides[(group.checkedRadioButtonId - 1).coerceIn(0, 2)])
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** "m4a" saves only the sound. The work goes to the job queue, so it goes on in the background. */
+    private fun save(name: String, extension: String, maxSide: Int) {
+        pause()
+        val dir = source.parentFile?.takeIf { it.canWrite() }
+            ?: File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Filezy").apply { mkdirs() }
+        var out = File(dir, "$name.$extension")
+        var n = 2
+        while (out.exists() || File(out.path + ".part").exists()) out = File(dir, "$name($n).$extension").also { n++ }
+        val target = out
+        val edit = edit(maxSide)
+        val app = applicationContext
+        val input = source
+        val task = JobQueue.enqueue(this, target.name, "video") { job ->
+            Exporter(app, input, edit, job).export(target, extension == "m4a")
+            null
+        }
+        showProgress(task, target)
+    }
+
+    private fun showProgress(task: JobQueue.Task, target: File) {
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        bar.max = 100
+        bar.progressTintList = ColorStateList.valueOf(accent)
+        val box = FrameLayout(this)
+        box.setPadding(dp(24), dp(16), dp(24), 0)
+        box.addView(bar)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ve_exporting)
+            .setView(box)
+            .setCancelable(false)
+            .setPositiveButton(R.string.ve_background) { _, _ ->
+                poll?.let { ticker.removeCallbacks(it) }
+                finish()
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> task.job.cancelled = true }
+            .show()
+        val check = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) return
+                bar.progress = max(0, task.percent)
+                if (task.state < 2) {
+                    ticker.postDelayed(this, 300)
+                    return
+                }
+                dialog.dismiss()
+                if (task.state == 2) {
+                    changed = false
+                    Toast.makeText(
+                        this@VideoEditorActivity, getString(R.string.ve_saved, target.absolutePath), Toast.LENGTH_LONG
+                    ).show()
+                } else if (task.state == 3) {
+                    MaterialAlertDialogBuilder(this@VideoEditorActivity)
+                        .setTitle(R.string.failed)
+                        .setMessage(task.error?.message ?: task.error?.javaClass?.simpleName)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
+        poll = check
+        ticker.post(check)
+    }
+}

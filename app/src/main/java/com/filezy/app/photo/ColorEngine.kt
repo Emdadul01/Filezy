@@ -50,7 +50,7 @@ class ColorParams(
 object ColorEngine {
 
     /** One lookup table per channel for the sliders that treat every channel on its own. */
-    private fun tables(p: ColorParams): Array<IntArray> {
+    fun tables(p: ColorParams): Array<IntArray> {
         val exposure = 2f.pow(p[Adjust.EXPOSURE] / 100f)
         val brightness = p[Adjust.BRIGHTNESS] / 100f * 0.35f
         val c = p[Adjust.CONTRAST] / 100f

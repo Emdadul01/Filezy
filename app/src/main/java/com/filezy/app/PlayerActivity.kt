@@ -1,9 +1,12 @@
 package com.filezy.app
 
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
@@ -21,6 +24,7 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PATHS = "paths"
         const val EXTRA_INDEX = "index"
+        private const val MENU_EDIT = 1
     }
 
     private var paths: Array<String> = emptyArray()
@@ -101,6 +105,24 @@ class PlayerActivity : AppCompatActivity() {
         if (paths.isNotEmpty()) play(index)
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(0, MENU_EDIT, 0, R.string.pe_edit).setIcon(R.drawable.ic_edit).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val path = paths.getOrNull(index)
+        menu.findItem(MENU_EDIT)?.isVisible = path != null && FileTypes.of(File(path).toEntry()) == FileTypes.VIDEO
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId != MENU_EDIT) return super.onOptionsItemSelected(item)
+        val path = paths.getOrNull(index) ?: return true
+        startActivity(Intent(this, VideoEditorActivity::class.java).putExtra(VideoEditorActivity.EXTRA_PATH, path))
+        return true
+    }
+
     private fun next() {
         if (index < paths.size - 1) play(index + 1)
     }
@@ -113,6 +135,7 @@ class PlayerActivity : AppCompatActivity() {
         index = i
         val f = File(paths[i])
         title = f.name
+        invalidateOptionsMenu()
         val audio = FileTypes.of(f.toEntry()) == FileTypes.AUDIO
         audioPanel.visibility = if (audio) View.VISIBLE else View.GONE
         if (audio) showAudioInfo(f)

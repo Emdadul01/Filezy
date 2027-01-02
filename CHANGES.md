@@ -5,6 +5,8 @@
 - Fix: forward, backward and the seek bar in the video / audio player now go to the exact position.
 - Fix: the player continues from the same place after you leave the app and come back.
 - New: copy and move show percent, size done, speed and time left.
+- New: video editor (open a video, tap the Edit icon): cut, speed, volume, reverse, extract audio, add sound, text,
+  aspect ratio, adjust and filters. Export runs in the background.
 - New: photo editor in the image viewer (tap the Edit icon): crop, rotate, flip and straighten.
 - New: draw on photos with pen, marker, arrows, square, circle, triangle, star, text and pixelate; shapes can be moved, resized and turned.
 - New: free edit and distort, photo filters and adjustments such as brightness, contrast, saturation and sharpen.
