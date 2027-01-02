@@ -6,6 +6,7 @@
 - Fix: video editor preview no longer freezes at high speed (3x, 4x, and fast 4K or 60 fps video) and keeps the
   sound.
 - Fix: sped up videos are exported with a normal frame rate.
+- Fix: video export no longer fails with 4K videos (the preview now frees the video decoder first).
 - Fix: when the video export fails it tries again with safe settings, and a failed export shows where it failed, with
   a Copy button.
 - Fix: in the text tool a tap pauses the video again; dragging the cut handles no longer triggers "back".

@@ -112,6 +112,7 @@ class VideoEditorActivity : AppCompatActivity() {
     private var music: MediaPlayer? = null
     private var enhancer: LoudnessEnhancer? = null
     private var ready = false
+    private var exporting = false
     private var playing = false
     private var position = 0L
     private var videoSurface: Surface? = null
@@ -729,6 +730,7 @@ class VideoEditorActivity : AppCompatActivity() {
 
     private fun preparePlayer(surface: Surface) {
         videoSurface = surface
+        if (exporting) return // the export needs the video decoder; the preview comes back after it
         val p = MediaPlayer()
         player = p
         try {
@@ -1127,6 +1129,10 @@ class VideoEditorActivity : AppCompatActivity() {
     /** "m4a" saves only the sound. The work goes to the job queue, so it goes on in the background. */
     private fun save(name: String, extension: String, maxSide: Int) {
         pause()
+        // phones have few video decoders (often only one more for 4K): the preview gives its one to the export
+        exporting = true
+        releaseVideoPlayer()
+        releaseMusic()
         val dir = source.parentFile?.takeIf { it.canWrite() }
             ?: File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Filezy").apply { mkdirs() }
         var out = File(dir, "$name.$extension")
@@ -1170,6 +1176,8 @@ class VideoEditorActivity : AppCompatActivity() {
                     return
                 }
                 dialog.dismiss()
+                exporting = false
+                if (player == null) videoSurface?.let { preparePlayer(it) }
                 if (task.state == 2) {
                     changed = false
                     val message = if (task.result == true) R.string.ve_saved_small else R.string.ve_saved

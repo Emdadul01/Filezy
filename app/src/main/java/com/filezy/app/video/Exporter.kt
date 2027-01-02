@@ -148,10 +148,21 @@ class Exporter(private val context: Context, private val source: File, private v
         ex.selectTrack(track)
         val format = ex.getTrackFormat(track)
         format.setInteger("rotation-degrees", 0) // turning is done by the renderer
-        val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
-        codec.configure(format, surface, null, 0)
-        codec.start()
-        return codec
+        // a 4K decoder can be busy for a moment after another one was closed: wait and try again
+        var attempt = 0
+        while (true) {
+            val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            try {
+                codec.configure(format, surface, null, 0)
+                codec.start()
+                return codec
+            } catch (e: Exception) {
+                codec.release() // a decoder that did not start must not be left open
+                if (++attempt >= 4) throw e
+                job.check()
+                Thread.sleep(700)
+            }
+        }
     }
 
     /** Sends the frames of [from] until [to] to [w]; [time] gives each one its place in the output. */
