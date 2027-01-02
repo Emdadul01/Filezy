@@ -1197,6 +1197,8 @@
     <string name="ve_saved">Saved: %1$s</string>
     <string name="ve_fast_hint">At this speed the preview skips some frames. The exported video is smooth.</string>
     <string name="ve_fast_failed">Fast preview does not work for this video: preview stays at 2x, export uses your speed.</string>
+    <string name="ve_copy_error">Copy error</string>
+    <string name="ve_saved_small">Saved at lower quality: %1$s</string>
     <string name="ve_open_failed">This video could not be opened</string>
     <string name="ve_nothing">Nothing left to export</string>
     <string name="ve_discard">Discard your edits?</string>

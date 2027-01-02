@@ -9,13 +9,16 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaScannerConnection
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
+import com.filezy.app.CancelledException
 import com.filezy.app.Job
 import com.filezy.app.photo.ColorParams
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
@@ -23,26 +26,59 @@ import java.util.concurrent.TimeUnit
 /** Renders a [VideoEdit] to an MP4 (or only its sound to M4A). Runs on a JobQueue worker thread. */
 class Exporter(private val context: Context, private val source: File, private val edit: VideoEdit, private val job: Job) {
 
+    /** true after [export] when the normal video settings failed and a smaller video was saved. */
+    var reduced = false
+        private set
+
     fun export(out: File, audioOnly: Boolean) {
         job.check()
         val tmp = File(context.cacheDir, "video-edit-" + System.nanoTime())
         tmp.mkdirs()
         val part = File(out.path + ".part")
+        var step = "read video"
+        var about = ""
+        var firstError = ""
         try {
             val info = VideoInfo.read(source.path)
+            about = "${info.width}x${info.height} r${info.rotation} ${info.fps}fps ${info.durationMs}ms"
             val ranges = edit.ranges(info.durationMs)
             require(ranges.isNotEmpty()) { "Nothing left to export" }
             report(1)
+            step = "sound"
             val audio = File(tmp, "audio.m4a")
             val hasAudio = AudioPipe.build(source.path, ranges, edit, tmp, audio, job)
             report(10)
             if (audioOnly) {
+                step = "save sound"
                 check(hasAudio) { "This video has no sound" }
                 audio.copyTo(part, overwrite = true)
             } else {
-                video(info, ranges, if (hasAudio) audio else null, tmp, part)
+                val sound = if (hasAudio) audio else null
+                step = "video"
+                try {
+                    video(info, ranges, sound, tmp, part, false)
+                } catch (e: CancelledException) {
+                    throw e
+                } catch (e: Exception) {
+                    // some encoders refuse big or 60 fps video: try once more with easy settings
+                    android.util.Log.e("Filezy", "video export failed, trying safe settings", e)
+                    firstError = describe(e)
+                    step = "video (safe settings)"
+                    part.delete()
+                    video(info, ranges, sound, tmp, part, true)
+                    reduced = true
+                }
             }
+            step = "save file"
             check(part.renameTo(out)) { "Could not save the file" }
+        } catch (e: CancelledException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.e("Filezy", "export failed at $step", e)
+            val first = if (firstError.isEmpty()) "" else "\n\nFirst try:\n$firstError"
+            throw IOException(
+                "Step: $step\n${describe(e)}$first\n\n$about\n${Build.MODEL}, Android ${Build.VERSION.RELEASE}", e
+            )
         } finally {
             part.delete()
             tmp.deleteRecursively()
@@ -50,13 +86,21 @@ class Exporter(private val context: Context, private val source: File, private v
         MediaScannerConnection.scanFile(context.applicationContext, arrayOf(out.path), null, null)
     }
 
+    private fun describe(e: Throwable): String {
+        val codec = (e as? MediaCodec.CodecException)?.diagnosticInfo?.let { "\n$it" } ?: ""
+        return "${e.javaClass.simpleName}: ${e.message}$codec\n" + e.stackTrace.take(5).joinToString("\n") {
+            "  ${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}"
+        }
+    }
+
     private fun report(percent: Int) = job.report(source.name, percent.toLong(), 100)
 
-    private fun video(info: VideoInfo, ranges: List<LongArray>, audio: File?, tmp: File, out: File) {
-        val fps = info.fps.coerceIn(24, 60)
+    private fun video(info: VideoInfo, ranges: List<LongArray>, audio: File?, tmp: File, out: File, safe: Boolean) {
+        val fps = info.fps.coerceIn(24, if (safe) 30 else 60)
+        val side = if (safe) minOf(edit.maxSide, 1280) else edit.maxSide
         val speed = edit.speed.toDouble()
-        val size = edit.canvas(info.shownWidth, info.shownHeight)
-        val bitrate = (size.first.toLong() * size.second * fps * 12 / 100).coerceIn(1_500_000L, 20_000_000L).toInt()
+        val size = edit.copy(maxSide = side).canvas(info.shownWidth, info.shownHeight)
+        val bitrate = (size.first.toLong() * size.second * fps * 12 / 100).coerceIn(1_500_000L, if (safe) 6_000_000L else 20_000_000L).toInt()
         val total = ranges.sumOf { it[1] - it[0] }
         if (!edit.reverse) {
             Writer(out, size.first, size.second, fps, bitrate, false, audio).use { w ->
@@ -76,8 +120,8 @@ class Exporter(private val context: Context, private val source: File, private v
         }
         // Reverse: first a copy in which every frame is a key frame, then that copy is read from the end.
         val copy = File(tmp, "frames.mp4")
-        val plain = edit.copy(ratio = Ratio.ORIGINAL, maxSide = 1920).canvas(info.shownWidth, info.shownHeight)
-        val high = (plain.first.toLong() * plain.second * fps * 3 / 10).coerceAtMost(60_000_000L).toInt()
+        val plain = edit.copy(ratio = Ratio.ORIGINAL, maxSide = if (safe) 1280 else 1920).canvas(info.shownWidth, info.shownHeight)
+        val high = (plain.first.toLong() * plain.second * fps * 3 / 10).coerceAtMost(if (safe) 20_000_000L else 60_000_000L).toInt()
         Writer(copy, plain.first, plain.second, fps, high, true, null).use { w ->
             w.style(info.shownWidth, info.shownHeight, info.rotation, true, null)
             var base = 0L

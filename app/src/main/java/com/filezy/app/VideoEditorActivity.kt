@@ -1,6 +1,8 @@
 package com.filezy.app
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -1135,8 +1137,9 @@ class VideoEditorActivity : AppCompatActivity() {
         val app = applicationContext
         val input = source
         val task = JobQueue.enqueue(this, target.name, "video") { job ->
-            Exporter(app, input, edit, job).export(target, extension == "m4a")
-            null
+            val exporter = Exporter(app, input, edit, job)
+            exporter.export(target, extension == "m4a")
+            exporter.reduced
         }
         showProgress(task, target)
     }
@@ -1169,13 +1172,19 @@ class VideoEditorActivity : AppCompatActivity() {
                 dialog.dismiss()
                 if (task.state == 2) {
                     changed = false
+                    val message = if (task.result == true) R.string.ve_saved_small else R.string.ve_saved
                     Toast.makeText(
-                        this@VideoEditorActivity, getString(R.string.ve_saved, target.absolutePath), Toast.LENGTH_LONG
+                        this@VideoEditorActivity, getString(message, target.absolutePath), Toast.LENGTH_LONG
                     ).show()
                 } else if (task.state == 3) {
+                    val error = task.error?.message ?: task.error?.javaClass?.simpleName ?: ""
                     MaterialAlertDialogBuilder(this@VideoEditorActivity)
                         .setTitle(R.string.failed)
-                        .setMessage(task.error?.message ?: task.error?.javaClass?.simpleName)
+                        .setMessage(error)
+                        .setNeutralButton(R.string.ve_copy_error) { _, _ ->
+                            getSystemService(ClipboardManager::class.java)
+                                .setPrimaryClip(ClipData.newPlainText("Filezy export", error))
+                        }
                         .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
