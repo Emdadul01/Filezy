@@ -870,6 +870,9 @@ class MainActivity : AppCompatActivity() {
         }
         on(R.id.trDrive) { startActivity(Intent(this, DriveBackupActivity::class.java)) }
         on(R.id.trGithub) { startActivity(Intent(this, GitHubProjectsActivity::class.java)) }
+        on(R.id.toolPart) { RootTools.partitions(this) }
+        on(R.id.toolLogcat) { RootTools.logcat(this) }
+        on(R.id.toolModules) { RootTools.modules(this) }
         on(R.id.toolJunk) { startActivity(Intent(this, JunkCleanerActivity::class.java)) }
         on(R.id.toolDup) {
             startActivity(
@@ -889,8 +892,6 @@ class MainActivity : AppCompatActivity() {
         on(R.id.toolAuto) { startActivity(Intent(this, AutomationActivity::class.java)) }
         on(R.id.toolRemote) { startActivity(Intent(this, RemoteActivity::class.java)) }
         on(R.id.toolPdf) { startActivity(Intent(this, PdfToolsActivity::class.java)) }
-        on(R.id.toolRoot) { startActivity(Intent(this, RootToolsActivity::class.java)) }
-        on(R.id.toolDev) { startActivity(Intent(this, DevToolsActivity::class.java)) }
         on(R.id.toolTrash) { startActivity(Intent(this, TrashActivity::class.java)) }
         on(R.id.toolConvert) { startActivity(Intent(this, com.filezy.app.convert.ConvertActivity::class.java)) }
     }

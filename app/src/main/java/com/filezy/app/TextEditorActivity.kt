@@ -623,6 +623,18 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
         super.onStop()
     }
 
+    private fun checkSyntax() {
+        val err = SyntaxCheck.check(editor.fullText("\n"), !file.name.lowercase().endsWith(".py"))
+        android.app.AlertDialog.Builder(this)
+            .setTitle(if (err == null) "\u2705 Syntax OK" else "\u274C Syntax error")
+            .setMessage(err ?: "Basic check e kono vul paowa jay nai.")
+            .setPositiveButton(android.R.string.ok, null)
+            .apply {
+                val line = err?.let { Regex("Line (\\d+)").find(it)?.groupValues?.get(1)?.toInt() }
+                if (line != null) setNeutralButton("Line e jao") { _, _ -> editor.gotoLine(line) }
+            }.show()
+    }
+
     // ------------------------------------------------------------------ menu
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -631,6 +643,8 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
         menuRef = menu
         menu.findItem(R.id.action_wrap)?.isChecked = editor.wrapLines
         menu.findItem(R.id.action_lines)?.isChecked = editor.showLineNumbers
+        val n = file.name.lowercase()
+        menu.findItem(R.id.action_syntax)?.isVisible = listOf(".py", ".lua", ".luau").any { n.endsWith(it) }
         updateUndoState()
         return true
     }
@@ -643,6 +657,7 @@ class TextEditorActivity : AppCompatActivity(), CodeEditorView.Host {
             R.id.action_find -> if (findBar.visibility == View.VISIBLE) closeFind() else showFind()
             R.id.action_language -> pickLanguage()
             R.id.action_goto -> askGoto()
+            R.id.action_syntax -> checkSyntax()
             R.id.action_comment -> editor.toggleComment()
             R.id.action_eol -> pickEol()
             R.id.action_wrap -> {
