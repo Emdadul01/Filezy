@@ -15,7 +15,7 @@ android {
         // CI, Build Filezy and Make Release, so any newer build installs over an older one. Fallbacks are for local builds.
         versionCode = System.getenv("FILEZY_VERSION_CODE")?.toIntOrNull()
             ?: (System.currentTimeMillis() / 60000L).toInt()
-        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.6-dev1"
+        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.6-dev2"
         // real phones only: leaving out the x86 emulator libraries keeps the APK much smaller
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -94,6 +94,14 @@ dependencies {
     // Video / audio converter: FFmpeg, LGPL build (arm64 only for 64-bit phones)
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:6.0.3")
     implementation("com.arthenica:smart-exception-java:0.2.1")
+
+    // APK signer
+    implementation("com.android.tools.build:apksig:8.5.2")
+
+    // FTP, SFTP, PDF
+    implementation("commons-net:commons-net:3.11.1")
+    implementation("com.github.mwiede:jsch:0.2.21")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     // Thumbnails
     implementation("com.github.bumptech.glide:glide:4.16.0")

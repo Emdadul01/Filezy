@@ -97,6 +97,11 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Filezy.PhotoEditor" />
 
+        <activity android:name=".RemoteActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+        <activity android:name=".PdfToolsActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+        <activity android:name=".TrashActivity" android:exported="false" />
+        <activity android:name=".ScriptActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".convert.ConvertActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"

@@ -1,4 +1,9 @@
 # Changes (v1.6)
+- New: FTP / SFTP client (Tools).
+- New: PDF tools: merge, extract pages, images to PDF, PDF to images, add or remove password.
+- New: recycle bin (Tools > Recycle bin).
+- New: run .sh scripts, with or without root.
+- New: sign APK files on the phone.
 - New: Tools > Convert: change video to other video or audio formats (MP4, MKV, 3GP, MP3 and more), several files at once.
 
 # Changes (v1.5)

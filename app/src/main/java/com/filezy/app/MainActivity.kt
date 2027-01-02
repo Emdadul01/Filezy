@@ -887,6 +887,9 @@ class MainActivity : AppCompatActivity() {
             )
         }
         on(R.id.toolAuto) { startActivity(Intent(this, AutomationActivity::class.java)) }
+        on(R.id.toolRemote) { startActivity(Intent(this, RemoteActivity::class.java)) }
+        on(R.id.toolPdf) { startActivity(Intent(this, PdfToolsActivity::class.java)) }
+        on(R.id.toolTrash) { startActivity(Intent(this, TrashActivity::class.java)) }
         on(R.id.toolConvert) { startActivity(Intent(this, com.filezy.app.convert.ConvertActivity::class.java)) }
     }
 
@@ -2199,6 +2202,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openEntry(e: FileEntry) {
+        val ext = e.ext.lowercase()
+        if (e.isDir || (ext != "sh" && ext != "apk")) return openEntryDefault(e)
+        val options = if (ext == "sh") arrayOf("Run", "Run as root", "Open") else arrayOf("Open / install", "Sign APK")
+        MaterialAlertDialogBuilder(this).setTitle(e.name).setItems(options) { _, i ->
+            when {
+                options[i].startsWith("Open") -> openEntryDefault(e)
+                ext == "sh" -> startActivity(
+                    Intent(this, ScriptActivity::class.java).putExtra("path", e.path).putExtra("root", i == 1)
+                )
+                else -> {
+                    toast("Signing...")
+                    thread {
+                        val r = runCatching { ApkSign.sign(e.file) }
+                        runOnUiThread {
+                            val msg = r.fold({ "Saved " + it.name }, { "Sign failed: " + it.message })
+                            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                            refresh()
+                        }
+                    }
+                }
+            }
+        }.show()
+    }
+
+    private fun openEntryDefault(e: FileEntry) {
         if (e.isDir) {
             open(e.file)
             return
@@ -2499,7 +2527,13 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.delete)
             .setMessage(getString(R.string.delete_confirm, items.size))
-            .setPositiveButton(R.string.delete) { _, _ ->
+            .setPositiveButton("Recycle bin") { _, _ -> runDelete(items, true) }
+            .setNeutralButton("Delete forever") { _, _ -> runDelete(items, false) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun runDelete(items: List<FileEntry>, recycle: Boolean) {
                 actionMode?.finish()
                 requestNotificationPermission()
                 JobQueue.enqueue(this, getString(R.string.deleting) + " (" + items.size + ")", "delete") { job ->
@@ -2509,14 +2543,11 @@ class MainActivity : AppCompatActivity() {
                         job.report(e.name, 0, 0)
                         val f = e.file
                         val viaRoot = rootAllowed(f.path, true) && f.parentFile?.canWrite() != true
-                        val ok = if (viaRoot) RootShell.delete(e.path) else FileOps.delete(f, job)
+                        val ok = if (recycle) Trash.put(e, viaRoot, job) else if (viaRoot) RootShell.delete(e.path) else FileOps.delete(f, job)
                         if (!ok) failed++
                     }
                     failed
                 }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
     }
     private fun askRename(e: FileEntry) {
         askText(R.string.rename, e.name, e.isDir) { name ->
