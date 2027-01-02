@@ -52,11 +52,13 @@ object JobNotifier {
             b.setContentText(t.stats.ifEmpty { t.text })
             if (t.stats.isNotEmpty()) b.setStyle(NotificationCompat.BigTextStyle().bigText(t.text + "\n" + t.stats))
             if (t.percent >= 0) b.setProgress(100, t.percent, false) else b.setProgress(0, 0, !paused)
-            b.addAction(
-                0,
-                ctx.getString(if (paused) R.string.resume else R.string.pause),
-                actionIntent(ctx, JobActionReceiver.ACTION_TOGGLE)
-            )
+            if (t.canPause) {
+                b.addAction(
+                    0,
+                    ctx.getString(if (paused) R.string.resume else R.string.pause),
+                    actionIntent(ctx, JobActionReceiver.ACTION_TOGGLE)
+                )
+            }
             b.addAction(0, ctx.getString(R.string.cancel), actionIntent(ctx, JobActionReceiver.ACTION_CANCEL))
             val queued = JobQueue.queuedCount()
             if (queued > 0) b.setSubText("+$queued")

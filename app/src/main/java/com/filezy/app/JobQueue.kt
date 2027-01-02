@@ -32,6 +32,9 @@ object JobQueue {
     ) {
         val job = Job()
 
+        /** A running FFmpeg conversion can be cancelled but not paused. */
+        val canPause: Boolean get() = kind != KIND_CONVERT
+
         @Volatile
         var state = 0 // 0 queued, 1 running, 2 done, 3 failed, 4 cancelled
 
@@ -55,6 +58,8 @@ object JobQueue {
         fun onChanged()
         fun onFinished(task: Task)
     }
+
+    const val KIND_CONVERT = "convert"
 
     private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
@@ -195,7 +200,7 @@ object JobQueue {
     }
 
     fun togglePause() {
-        current()?.job?.let { it.paused = !it.paused }
+        current()?.takeIf { it.canPause }?.job?.let { it.paused = !it.paused }
         notifyChanged(true)
     }
 

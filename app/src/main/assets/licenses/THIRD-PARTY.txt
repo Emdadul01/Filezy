@@ -12,6 +12,8 @@
 | Junrar | UnRar license. https://github.com/junrar/junrar/blob/master/LICENSE |
 | 7-Zip-JBinding-4Android | LGPL-2.1 with unRAR restriction. https://github.com/omicronapps/7-Zip-JBinding-4Android |
 | Eclipse JGit | EDL 1.0 (BSD-3-Clause). https://www.eclipse.org/org/documents/edl-v10.php |
+| FFmpegKit (ffmpegkit-maintained, ffmpeg-kit-full 6.0.3) with FFmpeg | LGPL-3.0. Source: https://github.com/ffmpegkit-maintained/ffmpeg |
+| smart-exception | BSD-3-Clause. https://github.com/arthenica/smart-exception |
 | Glide | BSD, MIT and Apache-2.0. https://github.com/bumptech/glide/blob/master/LICENSE |
 | Manrope, JetBrains Mono fonts | SIL Open Font License 1.1 |
 

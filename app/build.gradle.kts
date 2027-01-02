@@ -15,7 +15,9 @@ android {
         // CI, Build Filezy and Make Release, so any newer build installs over an older one. Fallbacks are for local builds.
         versionCode = System.getenv("FILEZY_VERSION_CODE")?.toIntOrNull()
             ?: (System.currentTimeMillis() / 60000L).toInt()
-        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.5-dev1"
+        versionName = System.getenv("FILEZY_VERSION_NAME") ?: "1.6-dev1"
+        // real phones only: leaving out the x86 emulator libraries keeps the APK much smaller
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // The signing key is NOT in the repository. The workflows decode it from GitHub Secrets and pass these variables.
@@ -54,6 +56,8 @@ android {
         jvmTarget = "17"
     }
     packaging {
+        // more than one library brings its own copy of the C++ runtime: keep one
+        jniLibs { pickFirsts += "**/libc++_shared.so" }
         resources {
             excludes += setOf(
                 "META-INF/LICENSE*",
@@ -86,6 +90,10 @@ dependencies {
 
     // Git clone (https). 5.13.x is the last JGit line that runs on Android without Java 11 APIs.
     implementation("org.eclipse.jgit:org.eclipse.jgit:5.13.3.202401111512-r")
+
+    // Video / audio converter: FFmpeg, LGPL build (arm64 only for 64-bit phones)
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:6.0.3")
+    implementation("com.arthenica:smart-exception-java:0.2.1")
 
     // Thumbnails
     implementation("com.github.bumptech.glide:glide:4.16.0")

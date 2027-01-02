@@ -1204,4 +1204,27 @@
     <string name="ve_discard">Discard your edits?</string>
     <string name="ve_discard_ok">Discard</string>
     <string name="ve_length">%1$s / %2$s  ·  output %3$s</string>
+    <string name="tool_convert">Convert</string>
+    <string name="tools_convert_sub">Video and audio to other formats</string>
+    <string name="conv_pick">Choose files</string>
+    <string name="conv_no_files">Choose video or audio files first</string>
+    <string name="conv_video">Video</string>
+    <string name="conv_audio">Audio only</string>
+    <string name="conv_quality">Quality</string>
+    <string name="conv_q_original">Original</string>
+    <string name="conv_q_high">High</string>
+    <string name="conv_q_medium">Medium</string>
+    <string name="conv_q_small">Small</string>
+    <string name="conv_save_to">Save to</string>
+    <string name="conv_same_folder">Same folder as the source file</string>
+    <string name="conv_start">Convert</string>
+    <string name="conv_task">Converting to %1$s</string>
+    <string name="conv_waiting">Waiting for the other job…</string>
+    <string name="conv_done">Done. Saved:</string>
+    <string name="conv_cannot_read">This file cannot be read</string>
+    <string name="conv_cannot_write">Could not save in this folder</string>
+    <string name="conv_not_media">Not a video or audio file, or it is damaged</string>
+    <string name="conv_no_video">This file has no video</string>
+    <string name="conv_no_audio">This file has no sound</string>
+    <string name="conv_failed">Could not convert this file</string>
 </resources>

@@ -569,6 +569,7 @@ class MainActivity : AppCompatActivity() {
             taskProgress.isIndeterminate = !t.job.paused
         }
         taskPause.text = getString(if (t.job.paused) R.string.resume else R.string.pause)
+        taskPause.visibility = if (t.canPause) View.VISIBLE else View.GONE
     }
 
     private fun handleFinished(task: JobQueue.Task) {
@@ -625,6 +626,7 @@ class MainActivity : AppCompatActivity() {
                 toast(R.string.compressed)
             }
             "join" -> toast(R.string.joined)
+            JobQueue.KIND_CONVERT -> toast(R.string.task_done)
         }
         refresh()
     }
@@ -885,6 +887,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
         on(R.id.toolAuto) { startActivity(Intent(this, AutomationActivity::class.java)) }
+        on(R.id.toolConvert) { startActivity(Intent(this, com.filezy.app.convert.ConvertActivity::class.java)) }
     }
 
     private fun updateServerState() {

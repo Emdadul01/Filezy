@@ -98,6 +98,11 @@
             android:theme="@style/Theme.Filezy.PhotoEditor" />
 
         <activity
+            android:name=".convert.ConvertActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
             android:name=".PlayerActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:exported="false" />

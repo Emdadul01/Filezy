@@ -54,6 +54,11 @@ import java.util.concurrent.Executors
  */
 class PickerActivity : AppCompatActivity() {
 
+    companion object {
+        /** Result extra with the file paths, filled in only when Filezy itself asked. */
+        const val EXTRA_PATHS = "com.filezy.app.extra.PATHS"
+    }
+
     private lateinit var prefs: Prefs
     private var dir: File = Environment.getExternalStorageDirectory()
     private var multiple = false
@@ -340,6 +345,9 @@ class PickerActivity : AppCompatActivity() {
         for (i in 1 until uris.size) clip.addItem(ClipData.Item(uris[i]))
         result.clipData = clip
         if (uris.size == 1) result.data = uris[0]
+        if (callingPackage == packageName) {
+            result.putStringArrayListExtra(EXTRA_PATHS, ArrayList(files.map { it.absolutePath }))
+        }
         result.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         setResult(Activity.RESULT_OK, result)
         finish()

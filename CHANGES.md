@@ -1,3 +1,6 @@
+# Changes (v1.6)
+- New: Tools > Convert: change video to other video or audio formats (MP4, MKV, 3GP, MP3 and more), several files at once.
+
 # Changes (v1.5)
 - New: PDF, Word, Excel, PowerPoint, disk image, binary, database, font, audio and video files have new icons.
 - New: code, JSON, Markdown and text files have their own icons (code files show the language name).

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar android:id="@+id/toolbar" style="@style/Widget.Filezy.Toolbar" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingBottom="16dp">
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="14dp">
+                <TextView android:id="@+id/convFiles" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_ink" android:textSize="14sp" android:text="@string/conv_no_files" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/convPick" style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="@string/conv_pick" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/convVideoBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/Fz.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/conv_video" />
+                <LinearLayout android:id="@+id/convVideo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="-3dp" android:orientation="vertical" />
+            </LinearLayout>
+
+            <TextView style="@style/Fz.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/conv_audio" />
+            <LinearLayout android:id="@+id/convAudio" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="-3dp" android:orientation="vertical" />
+
+            <TextView style="@style/Fz.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/conv_quality" />
+            <LinearLayout android:id="@+id/convQuality" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="-3dp" android:orientation="vertical" />
+
+            <TextView style="@style/Fz.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/conv_save_to" />
+            <LinearLayout android:id="@+id/convFolder" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_card" android:padding="14dp" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+                <TextView android:id="@+id/convFolderPath" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/fz_ink" android:textSize="14sp" android:text="@string/conv_same_folder" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="10dp">
+
+        <LinearLayout android:id="@+id/convProgressBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <TextView android:id="@+id/convStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="5" android:ellipsize="end" android:textColor="@color/fz_ink" android:textSize="13sp" />
+            <ProgressBar android:id="@+id/convProgress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/convCancel" style="?attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:text="@string/cancel" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton android:id="@+id/convStart" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/conv_start" />
+    </LinearLayout>
+</LinearLayout>
