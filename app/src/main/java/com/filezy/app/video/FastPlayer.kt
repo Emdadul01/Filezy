@@ -10,12 +10,12 @@ import kotlin.math.max
 
 /**
  * Preview for high speeds. MediaPlayer stops showing pictures when the phone cannot decode fast enough, so here
- * the frames are decoded one by one and the late ones are skipped. Picture only; the export keeps the sound.
+ * the frames are decoded one by one and only some are shown. Picture only: the editor plays the sound itself.
  * It loops over [ranges] (microseconds) until [stop] is called. Both callbacks come on the main thread.
  */
 class FastPlayer(
     private val path: String, private val surface: Surface, private val rotation: Int,
-    private val speed: Float, private val ranges: List<LongArray>, private val startUs: Long,
+    private val speed: Float, private val fps: Int, private val ranges: List<LongArray>, private val startUs: Long,
     private val onFrame: (player: FastPlayer, ms: Long, jumped: Boolean) -> Unit,
     private val onError: (player: FastPlayer) -> Unit
 ) {
@@ -50,9 +50,23 @@ class FastPlayer(
             open(probe)
             val format = ex.getTrackFormat(track)
             format.setInteger("rotation-degrees", rotation)
-            val dec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            val mime = format.getString(MediaFormat.KEY_MIME)!!
+            var dec = MediaCodec.createDecoderByType(mime)
             codec = dec
-            dec.configure(format, surface, null, 0)
+            // without this the decoder runs at the video's own rate and cannot keep up with 3x or 4x
+            format.setInteger(MediaFormat.KEY_OPERATING_RATE, (fps * speed).toInt())
+            format.setInteger(MediaFormat.KEY_PRIORITY, 0)
+            try {
+                dec.configure(format, surface, null, 0)
+            } catch (e: Exception) {
+                // a decoder that does not accept the speed request still works without it
+                dec.release()
+                format.setInteger(MediaFormat.KEY_OPERATING_RATE, fps)
+                format.setInteger(MediaFormat.KEY_PRIORITY, 1)
+                dec = MediaCodec.createDecoderByType(mime)
+                codec = dec
+                dec.configure(format, surface, null, 0)
+            }
             dec.start()
             var index = ranges.indexOfFirst { startUs < it[1] }.coerceAtLeast(0)
             var from = max(startUs, ranges[index][0])
@@ -85,6 +99,7 @@ class FastPlayer(
         var baseClock = 0L
         var basePts = -1L
         var lastShown = 0L
+        var lastDue = 0L
         var idle = 0
         while (!stopped) {
             while (!inputDone) {
@@ -122,13 +137,14 @@ class FastPlayer(
             val time = now()
             val late = time - due
             val gap = time - lastShown
-            // at most about 30 pictures a second; a slow phone still shows one now and then (never freezes)
-            val show = !shown || (gap >= 30_000 && late < 60_000) || gap >= 150_000
+            // about 30 evenly spaced pictures a second; a slow phone still gets at least 20 chances a second
+            val show = !shown || (due - lastDue >= 30_000 && gap >= 20_000) || gap >= 50_000
             dec.releaseOutputBuffer(o, show)
             if (show) {
                 val first = !shown
                 shown = true
                 lastShown = time
+                lastDue = due
                 main.post { if (!stopped) onFrame(this, pts / 1000, first) }
             }
             if (end) break

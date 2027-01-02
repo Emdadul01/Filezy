@@ -55,6 +55,7 @@ import com.filezy.app.video.VideoInfo
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
@@ -116,6 +117,10 @@ class VideoEditorActivity : AppCompatActivity() {
     private var fast: FastPlayer? = null
     private var fastBroken = false
     private var fastShown = 0L
+    // the video's own sound while the fast preview shows the picture
+    private var voice: MediaPlayer? = null
+    private var voiceReady = false
+    private var voiceSynced = 0L
     private var musicReady = false
     private var seeking = false
     private var seekTarget = 0L
@@ -735,6 +740,7 @@ class VideoEditorActivity : AppCompatActivity() {
                 // 1 and not 0: some phones show no picture for a seek to where they already are
                 seek(max(1L, if (position > 0) position else startMs))
                 prepareMusic()
+                prepareVoice()
                 loadPictures()
             }
             p.setOnSeekCompleteListener {
@@ -792,6 +798,44 @@ class VideoEditorActivity : AppCompatActivity() {
         }
     }
 
+    /** A second player without a screen: it plays only the sound, at any speed. */
+    private fun prepareVoice() {
+        releaseVoice()
+        val m = MediaPlayer()
+        voice = m
+        try {
+            m.setDataSource(source.path)
+            m.setOnPreparedListener {
+                if (voice !== it) return@setOnPreparedListener
+                voiceReady = true
+                applyVolume()
+                if (fast != null) syncVoice(position)
+            }
+            m.setOnErrorListener { _, _, _ -> true }
+            m.prepareAsync()
+        } catch (e: Exception) {
+            releaseVoice()
+        }
+    }
+
+    private fun releaseVoice() {
+        voiceReady = false
+        voice?.release()
+        voice = null
+    }
+
+    /** Puts the sound at source time [ms] and plays it at the chosen speed. */
+    private fun syncVoice(ms: Long) {
+        val m = voice ?: return
+        if (!voiceReady) return
+        voiceSynced = System.currentTimeMillis()
+        runCatching {
+            m.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
+            m.start()
+            if (m.playbackParams.speed != speed) m.playbackParams = PlaybackParams().setSpeed(speed)
+        }
+    }
+
     private fun releaseMusic() {
         musicReady = false
         music?.release()
@@ -805,6 +849,7 @@ class VideoEditorActivity : AppCompatActivity() {
         enhancer = null
         player?.release()
         player = null
+        releaseVoice()
     }
 
     private fun releasePlayers() {
@@ -822,6 +867,7 @@ class VideoEditorActivity : AppCompatActivity() {
         player?.setVolume(min(v, 1f), min(v, 1f))
         val m = min(soundVolume / 100f, 1f)
         music?.setVolume(m, m)
+        voice?.setVolume(min(v, 1f), min(v, 1f))
         val id = player?.audioSessionId ?: return
         // above 100 % the player needs an effect
         runCatching {
@@ -864,7 +910,7 @@ class VideoEditorActivity : AppCompatActivity() {
         if (needsFast() && quick != null) {
             // the music starts with the first picture
             fast = FastPlayer(
-                source.path, quick, info.rotation, speed, ranges, position * 1000, ::onFastFrame, ::onFastError
+                source.path, quick, info.rotation, speed, info.fps, ranges, position * 1000, ::onFastFrame, ::onFastError
             )
             return
         }
@@ -887,7 +933,14 @@ class VideoEditorActivity : AppCompatActivity() {
         if (fast !== from) return
         position = ms
         trim.position = ms
-        if (jumped) syncMusic()
+        if (jumped) {
+            syncVoice(ms)
+            syncMusic()
+        } else if (voiceReady && System.currentTimeMillis() - voiceSynced > 1500) {
+            // pull the sound back only when it is clearly away from the picture: every pull is heard
+            val apart = runCatching { abs((voice?.currentPosition ?: 0) - ms) }.getOrDefault(0L)
+            if (apart > 1500) syncVoice(ms)
+        }
         if (System.currentTimeMillis() - fastShown > 100) {
             fastShown = System.currentTimeMillis()
             updateTime()
@@ -912,6 +965,7 @@ class VideoEditorActivity : AppCompatActivity() {
         // pause() on a player that is not playing puts it into its error state: ask first
         runCatching { player?.let { if (ready && it.isPlaying) it.pause() } }
         runCatching { music?.let { if (musicReady && it.isPlaying) it.pause() } }
+        runCatching { voice?.let { if (voiceReady && it.isPlaying) it.pause() } }
         // the normal player shows the place where the fast one stopped
         if (quick != null) seek(position)
         if (::playIcon.isInitialized) playIcon.visibility = View.VISIBLE

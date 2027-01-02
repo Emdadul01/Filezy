@@ -3,7 +3,8 @@
 - New: code, JSON, Markdown and text files have their own icons (code files show the language name).
 - New: archive files have a zipper icon that shows their format (ZIP, 7Z, RAR, TAR, GZ and more).
 - Fix: forward, backward and the seek bar in the video / audio player now go to the exact position.
-- Fix: video editor preview no longer freezes at high speed (3x, 4x, and fast 4K or 60 fps video).
+- Fix: video editor preview no longer freezes at high speed (3x, 4x, and fast 4K or 60 fps video) and keeps the
+  sound.
 - Fix: sped up videos are exported with a normal frame rate.
 - Fix: in the text tool a tap pauses the video again; dragging the cut handles no longer triggers "back".
 - Fix: removing sound or text and resetting adjust now count as changes before closing the editor.

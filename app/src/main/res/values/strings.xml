@@ -1195,7 +1195,7 @@
     <string name="ve_exporting">Exporting</string>
     <string name="ve_background">Run in background</string>
     <string name="ve_saved">Saved: %1$s</string>
-    <string name="ve_fast_hint">At this speed the preview has no video sound. The exported video keeps it.</string>
+    <string name="ve_fast_hint">At this speed the preview skips some frames. The exported video is smooth.</string>
     <string name="ve_fast_failed">Fast preview does not work for this video: preview stays at 2x, export uses your speed.</string>
     <string name="ve_open_failed">This video could not be opened</string>
     <string name="ve_nothing">Nothing left to export</string>
