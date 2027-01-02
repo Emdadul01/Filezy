@@ -396,9 +396,6 @@ class ApkManagerActivity : AppCompatActivity() {
         }
         labels.add(getString(R.string.apk_uninstall))
         acts.add { startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + app.pkg))) }
-        val on = runCatching { packageManager.getApplicationInfo(app.pkg, 0).enabled }.getOrDefault(true)
-        labels.add(if (on) "\u2744\uFE0F Freeze" else "\u2600\uFE0F Unfreeze"); acts.add { RootTools.toggleFreeze(this, app.pkg, on) }
-        labels.add("\uD83E\uDDF9 Debloat (root)"); acts.add { RootTools.debloat(this, app.pkg) }
         MaterialAlertDialogBuilder(this)
             .setTitle(app.label)
             .setItems(labels.toTypedArray()) { _, i -> acts[i]() }

@@ -132,11 +132,6 @@ object PropertiesDialog {
             text = a.getString(R.string.prop_checksums)
         }
         box.addView(hashBtn)
-        box.addView(android.widget.Button(a).apply {
-            text = "Permissions (chmod/chown)"
-            setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_lock_lock, 0, 0, 0)
-            setOnClickListener { PermEditor.show(a, e.path) }
-        })
         hashBtn.setOnClickListener {
             hashBtn.isEnabled = false
             hashBtn.text = a.getString(R.string.prop_calculating)

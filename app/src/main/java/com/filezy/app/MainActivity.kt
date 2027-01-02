@@ -870,9 +870,6 @@ class MainActivity : AppCompatActivity() {
         }
         on(R.id.trDrive) { startActivity(Intent(this, DriveBackupActivity::class.java)) }
         on(R.id.trGithub) { startActivity(Intent(this, GitHubProjectsActivity::class.java)) }
-        on(R.id.toolPart) { RootTools.partitions(this) }
-        on(R.id.toolLogcat) { RootTools.logcat(this) }
-        on(R.id.toolModules) { RootTools.modules(this) }
         on(R.id.toolJunk) { startActivity(Intent(this, JunkCleanerActivity::class.java)) }
         on(R.id.toolDup) {
             startActivity(

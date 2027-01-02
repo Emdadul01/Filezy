@@ -48,10 +48,6 @@
         android:title="@string/editor_lines"
         app:showAsAction="never" />
     <item
-        android:id="@+id/action_syntax"
-        android:title="Check Syntax"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/action_size_up"
         android:title="@string/editor_size_up"
         app:showAsAction="never" />
