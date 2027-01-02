@@ -14,6 +14,7 @@ import android.widget.ImageView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.bumptech.glide.Glide
+import com.bumptech.glide.signature.ObjectKey
 import java.io.File
 
 object FileIcons {
@@ -138,7 +139,9 @@ object FileIcons {
         val lp = icon.layoutParams
         val w = if (lp != null && lp.width > 0) lp.width else 144
         val h = if (lp != null && lp.height > 0) lp.height else 144
-        val req = Glide.with(icon).load(file).placeholder(placeholder).override(w, h).dontAnimate()
+        // the date is part of the cache key: an edited picture gets a new thumbnail
+        val req = Glide.with(icon).load(file).signature(ObjectKey(file.lastModified()))
+            .placeholder(placeholder).override(w, h).dontAnimate()
         if (square) req.centerCrop().into(icon) else req.fitCenter().into(icon)
     }
 

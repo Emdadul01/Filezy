@@ -1,12 +1,14 @@
 package com.filezy.app
 
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.RecyclerView
@@ -24,6 +26,11 @@ class GalleryActivity : AppCompatActivity() {
     }
 
     private var paths: Array<String> = emptyArray()
+
+    private val editor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val saved = result.data?.getStringExtra(PhotoEditorActivity.EXTRA_SAVED)
+        if (result.resultCode == RESULT_OK && saved != null) showSaved(saved)
+    }
     private lateinit var pager: ViewPager2
     private val executor = Executors.newFixedThreadPool(2)
 
@@ -63,7 +70,8 @@ class GalleryActivity : AppCompatActivity() {
         pager = findViewById(R.id.pager)
         pager.adapter = PageAdapter()
         pager.offscreenPageLimit = 1
-        val start = intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, maxOf(0, paths.size - 1))
+        val start = (savedInstanceState?.getInt(EXTRA_INDEX) ?: intent.getIntExtra(EXTRA_INDEX, 0))
+            .coerceIn(0, maxOf(0, paths.size - 1))
         pager.setCurrentItem(start, false)
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
@@ -78,6 +86,29 @@ class GalleryActivity : AppCompatActivity() {
         title = File(paths[pos]).name + "  (" + (pos + 1) + "/" + paths.size + ")"
     }
 
+    /** Shows the picture the editor wrote: reloads it, or adds the new copy after the current one. */
+    private fun showSaved(path: String) {
+        val existing = paths.indexOf(path)
+        val at: Int
+        if (existing >= 0) {
+            at = existing
+            pager.adapter?.notifyItemChanged(at)
+        } else {
+            at = (pager.currentItem + 1).coerceAtMost(paths.size)
+            paths = (paths.take(at) + path + paths.drop(at)).toTypedArray()
+            intent.putExtra(EXTRA_PATHS, paths) // kept when the screen is rotated
+            pager.adapter?.notifyItemInserted(at)
+        }
+        pager.setCurrentItem(at, false)
+        updateTitle(at)
+        MediaScannerConnection.scanFile(applicationContext, arrayOf(path), null, null)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(EXTRA_INDEX, pager.currentItem)
+    }
+
     private fun currentFile(): File? = paths.getOrNull(pager.currentItem)?.let { File(it) }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -88,6 +119,10 @@ class GalleryActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         val f = currentFile() ?: return super.onOptionsItemSelected(item)
         return when (item.itemId) {
+            R.id.action_edit -> {
+                editor.launch(Intent(this, PhotoEditorActivity::class.java).putExtra(PhotoEditorActivity.EXTRA_PATH, f.path))
+                true
+            }
             R.id.action_share -> {
                 try {
                     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
